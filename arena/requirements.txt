@@ -1,0 +1,3 @@
+pydantic>=2,<3
+python-dotenv>=1,<2
+qdrant-client>=1,<2
