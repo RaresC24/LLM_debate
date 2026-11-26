@@ -5,17 +5,25 @@ from collections.abc import Sequence
 from random import Random
 from unicodedata import normalize
 
+from constants import DEFAULT_PILOT_SIZE, DEFAULT_VALIDATION_FRACTION, SEED
+
 from .models import TrainingExample
 
 
 def normalized_claim(claim: str) -> str:
+    """Normalize a claim so casing and whitespace don't hide duplicates."""
     return " ".join(normalize("NFKC", claim).casefold().split())
 
 
 def select_pilot_examples(
-    examples: Sequence[TrainingExample], size: int = 256, *, seed: int = 42
+    examples: Sequence[TrainingExample], size: int = DEFAULT_PILOT_SIZE, *, seed: int = SEED
 ) -> list[TrainingExample]:
-    """Sample across verdicts in round-robin order until the requested size is reached."""
+    """Build a repeatable, roughly balanced small dataset for smoke training.
+
+    Each verdict group is shuffled with the supplied seed. The function then
+    takes one row per verdict group in turn until ``size`` rows are selected.
+    It raises ValueError when the requested size cannot be drawn.
+    """
     if not 1 <= size <= len(examples):
         raise ValueError("Pilot size must be between 1 and the number of examples")
 
@@ -41,9 +49,13 @@ def select_pilot_examples(
 
 
 def split_train_validation(
-    examples: Sequence[TrainingExample], validation_fraction: float = 0.1, *, seed: int = 42
+    examples: Sequence[TrainingExample], validation_fraction: float = DEFAULT_VALIDATION_FRACTION, *, seed: int = SEED
 ) -> tuple[list[TrainingExample], list[TrainingExample]]:
-    """Hold out a fraction of unique claims, keeping duplicates in the same split."""
+    """Split examples by unique claim so duplicate claims cannot leak across sets.
+
+    The seeded shuffle makes the split repeatable. At least one distinct claim
+    stays in each output; all rows for the same normalized claim stay together.
+    """
     if not 0 < validation_fraction < 1:
         raise ValueError("Validation fraction must be strictly between 0 and 1")
     keyed_examples = [(normalized_claim(row.parse_input().claim), row) for row in examples]
