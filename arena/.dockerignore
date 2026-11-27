@@ -1,0 +1,8 @@
+**
+!Dockerfile
+!requirements-sft.txt
+!constants.py
+!settings.py
+!tuning/
+!tuning/**
+tuning/**/__pycache__/

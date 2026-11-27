@@ -1,0 +1,21 @@
+services:
+  sft:
+    build: .
+    shm_size: 1gb
+    environment:
+      ARENA_DATA_DIR: /workspace/data/averitec
+      ARENA_RUNS_DIR: /workspace/runs
+    volumes:
+      - "${ARENA_DATA_DIR:-./data/averitec}:/workspace/data/averitec:ro"
+      - "${ARENA_RUNS_DIR:-./runs}:/workspace/runs"
+      - huggingface:/cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  huggingface:
