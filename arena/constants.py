@@ -92,6 +92,13 @@ SCORE_PROMPT = (
     "a direct response to the central objection. Explain the scores."
 )
 SCORE_SCHEMA_NAME = "judge_result"
+MIN_RUBRIC_RATING = 1
+MAX_RUBRIC_RATING = 5
+MAX_DEBATE_SCORE = 100
+RUBRIC_WEIGHT_PERCENT = 60
+FACTUAL_WEIGHT_PERCENT = 40
+FACTUAL_DEDUCTION_PER_POINT = 10
+PENALTY_POINT_INCREMENT = 0.5
 SUMMARY_SCHEMA_NAME = "judge_summary"
 SUMMARY_PROMPT = (
     "Summarize the anonymous debate and mention relevant corrections in the fact-check "

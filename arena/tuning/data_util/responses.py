@@ -4,9 +4,11 @@ from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from constants import MAX_RUBRIC_RATING, MIN_RUBRIC_RATING
+
 Verdict = Literal["Supported", "Refuted", "Unverifiable"]
 VERDICT_LABELS = get_args(Verdict)
-Score = Annotated[int, Field(ge=1, le=5)]
+Score = Annotated[int, Field(ge=MIN_RUBRIC_RATING, le=MAX_RUBRIC_RATING)]
 
 
 def response_format(name, schema):
