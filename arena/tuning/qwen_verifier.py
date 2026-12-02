@@ -6,17 +6,17 @@ import sys
 from pathlib import Path
 from typing import Literal
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from constants import (
-    BASE_URL_ENV, CHAT_COMPLETIONS_PATH, DEFAULT_BASE_URL, INFERENCE_TIMEOUT,
+    BASE_URL_ENV, DEFAULT_BASE_URL, QWEN_NO_THINK_SUFFIX,
     VERIFIER_SMOKE_CLAIM, VERIFIER_SMOKE_EVIDENCE_ID, VERIFIER_SMOKE_PASSAGE,
     VERIFIER_SMOKE_PROMPT, VERIFIER_SMOKE_SCHEMA_NAME,
 )
 from tuning.data_util.responses import CitedVerifierResponse
+from tuning.verifier_client import request_answer
 
 class SmokeVerifierResponse(CitedVerifierResponse):
     """Constrain the smoke fixture citation to report-1 or null."""
@@ -31,25 +31,16 @@ def verify(model, base_url):
     """
     evidence = f"Claim: {VERIFIER_SMOKE_CLAIM}\n{VERIFIER_SMOKE_EVIDENCE_ID}: {VERIFIER_SMOKE_PASSAGE}"
     if "qwen3-1.7b" in model.lower():
-        evidence += "\n/no_think"
-    payload = {
-        "model": model,
-        "stream": False,
-        "response_format": SmokeVerifierResponse.response_format(VERIFIER_SMOKE_SCHEMA_NAME),
-        "temperature": 0,
-        "messages": [
+        evidence += QWEN_NO_THINK_SUFFIX
+    content = request_answer(
+        model,
+        base_url,
+        [
             {"role": "system", "content": VERIFIER_SMOKE_PROMPT},
             {"role": "user", "content": evidence},
         ],
-    }
-    # The configured base URL is the server origin; append the API route here.
-    request = Request(
-        base_url.rstrip("/") + CHAT_COMPLETIONS_PATH,
-        json.dumps(payload).encode(),
-        {"Content-Type": "application/json"},
+        SmokeVerifierResponse.response_format(VERIFIER_SMOKE_SCHEMA_NAME),
     )
-    with urlopen(request, timeout=INFERENCE_TIMEOUT) as response:
-        content = json.load(response)["choices"][0]["message"]["content"]
     return SmokeVerifierResponse.model_validate_json(content).model_dump()
 
 

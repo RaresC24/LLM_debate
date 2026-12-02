@@ -3,6 +3,7 @@
 import argparse
 import json
 from collections import Counter
+from itertools import islice
 from pathlib import Path
 from statistics import median
 from time import perf_counter
@@ -75,23 +76,31 @@ def evaluate(model, tokenizer, examples, max_length):
                    error=None if verdict is not None else "invalid_response")
 
 
-def load_examples(path, tokenizer, limit):
-    """Read G1 examples and build the same verifier prompt used for training."""
-    examples = []
-    for example in read_jsonl(path, EvaluationExample):
-        verifier_input = VerifierInput(claim=example.claim, evidence=example.evidence)
-        messages = [
-            {"role": "system", "content": VERIFIER_SYSTEM_PROMPT},
-            {"role": "user", "content": json.dumps(
-                verifier_input.model_dump(mode="json", exclude_unset=True), ensure_ascii=False
-            )},
-        ]
-        examples.append((example, prompt_tokens(tokenizer, messages)))
-        if limit is not None and len(examples) == limit:
-            break
+def load_evaluation_rows(path, limit):
+    """Load the selected G1 prefix in file order before running inference."""
+    examples = list(islice(read_jsonl(path, EvaluationExample), limit))
     if not examples:
         raise ValueError(f"The evaluation file is empty: {path}")
     return examples
+
+
+def verifier_messages(example):
+    """Build the training prompt from claim and evidence, without the gold label."""
+    verifier_input = VerifierInput(claim=example.claim, evidence=example.evidence)
+    return [
+        {"role": "system", "content": VERIFIER_SYSTEM_PROMPT},
+        {"role": "user", "content": json.dumps(
+            verifier_input.model_dump(mode="json", exclude_unset=True), ensure_ascii=False
+        )},
+    ]
+
+
+def load_examples(path, tokenizer, limit):
+    """Tokenize the shared G1 prompts for the Transformers backend."""
+    return [
+        (example, prompt_tokens(tokenizer, verifier_messages(example)))
+        for example in load_evaluation_rows(path, limit)
+    ]
 
 
 def compare_models(output, settings, evaluation_file, limit):
