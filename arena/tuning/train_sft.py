@@ -211,9 +211,10 @@ def train(args):
     print(f"Saved adapter: {adapter}")
 
 
-def check():
-    """Check GPU/NF4 support and validate the standard Part 6 dataset files."""
-    check_gpu()
+def check(*, data_only=False):
+    """Validate the prepared data, plus GPU/NF4 support by default."""
+    if not data_only:
+        check_gpu()
     directory = data_directory()
     rows, validation = load_rows(directory / TRAIN_FILE, directory / VALIDATION_FILE)
     pilot, _ = load_rows(directory / PILOT_FILE, None)
@@ -224,7 +225,10 @@ def main():
     """Parse the check/train command and report expected failures cleanly."""
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("check", help="Check CUDA, NF4 quantization, and prepared data")
+    check_command = commands.add_parser("check", help="Check CUDA, NF4 quantization, and prepared data")
+    check_command.add_argument(
+        "--data-only", action="store_true", help="Validate the prepared data without importing GPU libraries"
+    )
     command = commands.add_parser("train")
     command.add_argument("--profile", choices=TRAINING_PROFILES, default=DEFAULT_PROFILE)
     command.add_argument("--run-name", required=True)
@@ -237,7 +241,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "check":
-            check()
+            check(data_only=args.data_only)
         else:
             if args.max_length < 1:
                 parser.error("--max-length must be positive")

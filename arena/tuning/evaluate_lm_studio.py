@@ -5,14 +5,14 @@ import json
 import os
 import sys
 from collections import Counter
+from functools import partial
 from hashlib import file_digest
 from http.client import HTTPException
 from pathlib import Path
 from time import perf_counter
-from urllib.error import HTTPError, URLError
 
 from constants import (
-    BASE_URL_ENV, DEFAULT_BASE_URL, EVALUATION_FILE, INFERENCE_TIMEOUT,
+    BASE_URL_ENV, DEFAULT_BASE_URL, DEFAULT_REQUEST_WORKERS, EVALUATION_FILE, INFERENCE_TIMEOUT,
     MAX_NEW_TOKENS, QWEN_NO_THINK_SUFFIX, VERIFIER_EVALUATION_SCHEMA_NAME,
     VERIFIER_PREDICTIONS_FILE, VERIFIER_PROGRESS_INTERVAL, VERIFIER_REPORT_FILE,
     VERIFIER_SYSTEM_PROMPT, VERIFIER_TEMPERATURE,
@@ -23,43 +23,41 @@ from .data_util.jsonl import write_jsonl
 from .data_util.responses import VerifierResponse
 from .evaluate_verifier import load_evaluation_rows, metrics, verifier_messages
 from .sft_runtime import parse_verdict, write_json
-from .verifier_client import list_model_ids, request_answer
+from .verifier_client import (
+    add_worker_argument, batch_performance, describe_request_error, map_requests,
+    request_answer, require_model,
+)
 
 
-def describe_request_error(error):
-    """Distinguish a server rejection, a timeout, and other request failures."""
-    if isinstance(error, HTTPError):
-        error.close()
-        return "http_error", f"HTTP {error.code}: {error.reason}"
-    if isinstance(error, URLError):
-        error = error.reason
-    category = "timeout" if isinstance(error, TimeoutError) else "request_error"
-    return category, str(error)
+def evaluate_row(example, model, base_url, schema, user_suffix):
+    """Make one timed request and preserve its raw response or error."""
+    messages = verifier_messages(example)
+    messages[-1]["content"] += user_suffix
+    row = {
+        "id": example.id,
+        "expected_verdict": example.expected_verdict,
+        "predicted_verdict": None,
+        "raw_response": None,
+        "error": None,
+    }
+    start = perf_counter()
+    try:
+        answer = request_answer(model, base_url, messages, schema, max_tokens=MAX_NEW_TOKENS)
+    except (OSError, HTTPException, ValueError) as error:
+        row["error"], row["error_detail"] = describe_request_error(error)
+    else:
+        row["raw_response"] = answer
+        row["predicted_verdict"] = parse_verdict(answer)
+        if row["predicted_verdict"] is None:
+            row["error"] = "invalid_response"
+    row["latency_ms"] = (perf_counter() - start) * 1000
+    return row
 
 
-def evaluate_rows(examples, model, base_url, schema, *, user_suffix=""):
-    """Yield one record per claim, including attempts that fail at the API."""
-    for completed, example in enumerate(examples, start=1):
-        messages = verifier_messages(example)
-        messages[-1]["content"] += user_suffix
-        row = {
-            "id": example.id,
-            "expected_verdict": example.expected_verdict,
-            "predicted_verdict": None,
-            "raw_response": None,
-            "error": None,
-        }
-        start = perf_counter()
-        try:
-            answer = request_answer(model, base_url, messages, schema, max_tokens=MAX_NEW_TOKENS)
-        except (OSError, HTTPException, ValueError) as error:
-            row["error"], row["error_detail"] = describe_request_error(error)
-        else:
-            row["raw_response"] = answer
-            row["predicted_verdict"] = parse_verdict(answer)
-            if row["predicted_verdict"] is None:
-                row["error"] = "invalid_response"
-        row["latency_ms"] = (perf_counter() - start) * 1000
+def evaluate_rows(examples, model, base_url, schema, *, user_suffix="", workers=DEFAULT_REQUEST_WORKERS):
+    """Yield predictions in dataset order even when requests finish out of order."""
+    request = partial(evaluate_row, model=model, base_url=base_url, schema=schema, user_suffix=user_suffix)
+    for completed, row in enumerate(map_requests(request, examples, workers), start=1):
         if completed % VERIFIER_PROGRESS_INTERVAL == 0:
             print(f"Evaluated {completed}/{len(examples)} claims", file=sys.stderr, flush=True)
         yield row
@@ -96,21 +94,23 @@ def run_evaluation(args):
     examples = load_evaluation_rows(path, args.limit)
     with path.open("rb") as source:
         dataset = {"path": str(path), "sha256": file_digest(source, "sha256").hexdigest()}
-    available = list_model_ids(args.base_url)
-    if args.model not in available:
-        ids = ", ".join(available) or "(none)"
-        raise ValueError(f"LM Studio did not list model {args.model!r}. Available IDs: {ids}")
+    require_model(args.model, args.base_url)
 
     schema = VerifierResponse.response_format(VERIFIER_EVALUATION_SCHEMA_NAME)
     user_suffix = QWEN_NO_THINK_SUFFIX if args.no_think else ""
     args.output.mkdir(parents=True, exist_ok=False)
-    rows = list(evaluate_rows(examples, args.model, args.base_url, schema, user_suffix=user_suffix))
+    start = perf_counter()
+    rows = list(evaluate_rows(
+        examples, args.model, args.base_url, schema, user_suffix=user_suffix, workers=args.workers,
+    ))
+    performance = batch_performance(rows, args.workers, perf_counter() - start)
     report = {
         "backend": "lm_studio",
         "model": args.model,
         "dataset": dataset,
         "limit": args.limit,
         "system_prompt": VERIFIER_SYSTEM_PROMPT,
+        "performance": performance,
         "generation": {
             "temperature": VERIFIER_TEMPERATURE,
             "max_tokens": MAX_NEW_TOKENS,
@@ -136,6 +136,7 @@ def main():
     parser.add_argument("--limit", type=int, help="Evaluate a prefix of the dataset")
     parser.add_argument("--no-think", action="store_true", help="Append Qwen's /no_think marker to every prompt")
     parser.add_argument("--output", type=Path, required=True, help="New directory for benchmark results")
+    add_worker_argument(parser)
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
