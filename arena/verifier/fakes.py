@@ -10,29 +10,31 @@ from pydantic import BaseModel, ConfigDict, Field
 from arena.core.schemas import Evidence
 from arena.verifier.tools import Tool, ToolBox
 
+# Test passages over example.org (a domain reserved for examples). They are short summaries
+# written for testing, not quotes from real sources.
 LOCAL = [
     Evidence(quote="Nuclear power produced about 65% of France's electricity in 2023.",
-             url="https://example.org/fake/france-electricity-2023",
-             title="(fake) France electricity report 2023", published=date(2024, 2, 1),
+             url="https://example.org/evidence/france-electricity-2023",
+             title="France electricity report 2023", published=date(2024, 2, 1),
              source="local"),
     Evidence(quote="Germany shut down its last three nuclear reactors on 15 April 2023.",
-             url="https://example.org/fake/germany-nuclear-exit",
-             title="(fake) Germany completes nuclear exit", published=date(2023, 4, 16),
+             url="https://example.org/evidence/germany-nuclear-exit",
+             title="Germany completes nuclear exit", published=date(2023, 4, 16),
              source="local"),
     Evidence(quote="The cost of electricity from solar panels fell by about 85% between 2010 "
                    "and 2020.",
-             url="https://example.org/fake/solar-costs", title="(fake) Renewable costs 2020",
+             url="https://example.org/evidence/solar-costs", title="Renewable costs 2020",
              published=date(2021, 6, 1), source="local"),
     Evidence(quote="Construction of the Flamanville 3 reactor began in 2007; it was first "
                    "connected to the grid in December 2024.",
-             url="https://example.org/fake/flamanville-3", title="(fake) Flamanville 3 timeline",
+             url="https://example.org/evidence/flamanville-3", title="Flamanville 3 timeline",
              published=date(2024, 12, 21), source="local"),
 ]
 WEB = [
     Evidence(quote="Germany's power-sector emissions fell in 2023 to their lowest level in "
                    "decades, as coal use dropped.",
-             url="https://example.org/fake/germany-emissions-2023",
-             title="(fake) Germany power emissions 2023", published=date(2024, 1, 4),
+             url="https://example.org/evidence/germany-emissions-2023",
+             title="Germany power emissions 2023", published=date(2024, 1, 4),
              source="web"),
 ]
 

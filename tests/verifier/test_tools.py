@@ -96,8 +96,8 @@ def test_evidence_is_numbered_with_title_date_and_url():
     assert result.ok and result.evidence == LOCAL[:2]
     assert result.text.splitlines()[0] == (
         '[1] "Nuclear power produced about 65% of France\'s electricity in 2023." '
-        "((fake) France electricity report 2023, 2024-02-01) "
-        "https://example.org/fake/france-electricity-2023")
+        "(France electricity report 2023, 2024-02-01) "
+        "https://example.org/evidence/france-electricity-2023")
     assert result.text.splitlines()[1].startswith("[2] ")
 
 
