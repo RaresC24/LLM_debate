@@ -134,3 +134,10 @@ def test_cli_with_the_baseline(capsys):
     lines = capsys.readouterr().out.splitlines()
     assert json.loads(lines[0])["text"] == "France gets 70% of its electricity from nuclear."
     assert lines[-1].startswith("-- 1 claims in")
+
+
+@pytest.mark.parametrize("think", [False, True])
+def test_the_thinking_toggle_reaches_the_backend(think):
+    backend = MockBackend([GOOD])
+    LLMClaimExtractor(backend, think=think).extract(turn())
+    assert backend.options == [{"temperature": 0.0, "think": think}]

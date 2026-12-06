@@ -45,7 +45,7 @@ class LLMClaimExtractor:
         if not turn.text.strip():
             return []
         try:
-            out = self.model.generate(self.messages(turn))
+            out = self.model.generate(self.messages(turn), think=self.think)
         except StructuredOutputError:
             if self.fallback is None:
                 raise

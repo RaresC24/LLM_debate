@@ -1,7 +1,9 @@
-"""Try the claim extractor by hand:
+"""Try the verifier by hand:
 
     python -m arena.verifier extract "France gets 70% of its electricity from nuclear."
     python -m arena.verifier extract --baseline "..."
+    python -m arena.verifier check "Germany shut its last three reactors in April 2023."
+    python -m arena.verifier check --budget 4 --think "..."
     python -m arena.verifier extract --server lmstudio --model qwen3-8b "..."
 """
 
@@ -12,11 +14,28 @@ import json
 import os
 import time
 
-from arena.core.schemas import Side, Turn
+from arena.core.schemas import Claim, ClaimKind, Side, Turn
 from arena.verifier.baseline import RegexClaimExtractor
 from arena.verifier.extract import LLMClaimExtractor
+from arena.verifier.tools import MAX_TOOL_CALLS
 
 SERVERS = {"ollama": "http://localhost:11434/v1", "lmstudio": "http://localhost:1234/v1"}
+
+
+def _model_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--model", default=os.getenv("ARENA_VERIFIER_MODEL", "qwen3:8b"))
+    parser.add_argument("--think", action="store_true", help="let Qwen3 reason before answering")
+    parser.add_argument("--server", default=None,
+                        help="ollama, lmstudio or a full URL (default: $ARENA_MODEL_SERVER, "
+                             "else ollama)")
+
+
+def _backend(args: argparse.Namespace):
+    from arena.core.llm import OpenAIBackend
+
+    # a reasoning trace needs room: 1024 tokens can run out before the JSON answer
+    return OpenAIBackend(args.model, SERVERS.get(args.server, args.server),
+                         max_tokens=8192 if args.think else 1024)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -26,22 +45,26 @@ def main(argv: list[str] | None = None) -> None:
     ex.add_argument("text")
     ex.add_argument("--side", choices=["PRO", "CON"], default="PRO")
     ex.add_argument("--baseline", action="store_true", help="use the regex baseline, no model")
-    ex.add_argument("--model", default=os.getenv("ARENA_VERIFIER_MODEL", "qwen3:8b"))
-    ex.add_argument("--think", action="store_true", help="let Qwen3 reason before answering")
-    ex.add_argument("--server", default=None,
-                    help="ollama, lmstudio or a full URL (default: $ARENA_MODEL_SERVER, else ollama)")
+    _model_options(ex)
+    ck = sub.add_parser("check", help="check one claim with the agent and the fake tools")
+    ck.add_argument("text")
+    ck.add_argument("--budget", type=int, default=MAX_TOOL_CALLS, help="tool calls allowed")
+    _model_options(ck)
     args = parser.parse_args(argv)
+    if args.command == "check":
+        check(args)
+    else:
+        extract(args)
 
+
+def extract(args: argparse.Namespace) -> None:
     turn = Turn(debate_id="cli", turn_id="t1", speaker="A", side=Side(args.side), round=1,
                 text=args.text)
     if args.baseline:
         extractor = RegexClaimExtractor()
     else:
-        from arena.core.llm import OpenAIBackend
-
-        backend = OpenAIBackend(args.model, SERVERS.get(args.server, args.server))
-        extractor = LLMClaimExtractor(backend, think=args.think, fallback=RegexClaimExtractor())
-
+        extractor = LLMClaimExtractor(_backend(args), think=args.think,
+                                      fallback=RegexClaimExtractor())
     start = time.perf_counter()
     claims = extractor.extract(turn)
     seconds = time.perf_counter() - start
@@ -50,6 +73,23 @@ def main(argv: list[str] | None = None) -> None:
     note = " (the model failed, so the baseline answered)" if getattr(
         extractor, "used_fallback", False) else ""
     print(f"-- {len(claims)} claims in {seconds:.1f}s{note}")
+
+
+def check(args: argparse.Namespace) -> None:
+    from arena.verifier.agent import ClaimAgent
+    from arena.verifier.fakes import fake_toolbox
+
+    claim = Claim(claim_id="t1-c1", turn_id="t1", text=args.text, kind=ClaimKind.FACTUAL,
+                  priority=1)
+    agent = ClaimAgent(_backend(args), fake_toolbox(), max_calls=args.budget, think=args.think)
+    start = time.perf_counter()
+    run = agent.check(claim)
+    seconds = time.perf_counter() - start
+    for n, call in enumerate(run.calls, start=1):
+        outcome = "ok" if call.ok else f"error: {call.error}"
+        print(f"[{n}] {call.tool} {json.dumps(call.args, ensure_ascii=False)} -> {outcome}")
+    print(json.dumps(run.verdict.model_dump(mode="json"), ensure_ascii=False))
+    print(f"-- {len(run.calls)} of {args.budget} tool calls in {seconds:.1f}s")
 
 
 if __name__ == "__main__":
