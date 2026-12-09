@@ -98,6 +98,32 @@ python -m judge.llama_judge --transcript-file tests/judge/fixtures/tram-transcri
 
 The `verdict` contains a breakdown for `speaker_a` and `speaker_b`, plus `winner` (`speaker_a`, `speaker_b`, or `tie`). The provisional rubric conversion maps 1–5 to 0, 25, 50, 75, and 100. The factual score starts at 100 and loses 10 per penalty point, with a floor of zero. The final score is 60% rubric and 40% factual. The caller handles severity, retractions, and overturned claims when producing the penalty totals. Python callers can supply the same totals as `judge(..., penalty_points=(1, 0), ledger=ledger)`.
 
+Pass `--debate-file` to opt into criterion scoring. The JSON file contains `debate_id`, `motion`, and `turns`; each turn provides `speaker` (`A` or `B`) and `text`. The rubric gives separate ratings for clarity, reasoning, and rebuttal. Each failed yes/no check caps the corresponding rating at 2. `--side-seed` makes any displayed label swap repeatable without changing turn order. Scores are returned under the original labels.
+
+```powershell
+@'
+{"debate_id":"tram","motion":"The city should expand its tram network.","turns":[{"speaker":"A","text":"Dedicated tracks could avoid traffic delays."},{"speaker":"B","text":"Dedicated bus lanes could avoid those same delays without the cost of tracks."}]}
+'@ | Set-Content -Encoding utf8NoBOM runs/tram-debate.json
+python -m judge.llama_judge --debate-file runs/tram-debate.json --side-seed 0
+```
+
+## Run offline Part 6 analyses
+
+The following examples use saved outputs and require no LM Studio server. Run them from `arena`, using a fresh review folder. The extraction and worker comparison commands assume you already ran the checks above. The synthetic E6 outcomes demonstrate the metrics and do not measure actual judge bias.
+
+```powershell
+New-Item -ItemType Directory -Path runs/part6-offline-review
+python -m judge.evaluate_bias prepare --input tests/fixtures/tram-bias-debates.jsonl --output runs/part6-offline-review/variants.jsonl
+python -m judge.evaluate_bias summarize --variants runs/part6-offline-review/variants.jsonl --outcomes tests/fixtures/tram-bias-outcomes.jsonl --synthetic --output runs/part6-offline-review/bias.json
+python -m tuning.evaluate_extraction --expected tests/fixtures/tram-expected-claims.jsonl --predictions runs/tram-extraction-qwen35-2048/claims.jsonl --output runs/part6-offline-review/extraction.json
+python -m tuning.compare_runs --baseline runs/qwen-g1-50-workers-1 --candidate runs/qwen-g1-50-workers-2 --output runs/part6-offline-review/comparison
+python -m tuning.report_results --verifier runs/part6-offline-review/comparison/comparison.json --extraction runs/part6-offline-review/extraction.json --bias runs/part6-offline-review/bias.json --output runs/part6-offline-review/report
+```
+
+E6 preparation takes one JSONL record per debate. Supply `speaker_names` for the named variant and optionally `verbosity_turns` with the same speaker order as `turns`. A saved outcome needs `debate_id`, `variant`, and either `scores` in displayed order or an `error`. The comparison applies the rubric caps, maps scores back to the original speakers, and measures paired winner changes before factual penalties.
+
+The extraction regression uses normalized exact matching. Review missing and unexpected claims to distinguish paraphrases from actual extraction errors. The verifier comparison checks compatibility before calculating deltas, and the combined report includes only the analyses you supply.
+
 Run the local tests without Docker or LM Studio.
 
 ```powershell
