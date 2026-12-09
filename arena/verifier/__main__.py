@@ -4,6 +4,7 @@
     python -m arena.verifier extract --baseline "..."
     python -m arena.verifier check "Germany shut its last three reactors in April 2023."
     python -m arena.verifier check --budget 4 --think "..."
+    python -m arena.verifier verify --side CON "Germany shut its reactors in 2023. Shame."
     python -m arena.verifier extract --server lmstudio --model qwen3-8b "..."
 """
 
@@ -50,11 +51,13 @@ def main(argv: list[str] | None = None) -> None:
     ck.add_argument("text")
     ck.add_argument("--budget", type=int, default=MAX_TOOL_CALLS, help="tool calls allowed")
     _model_options(ck)
+    vf = sub.add_parser("verify", help="verify a whole turn: extract the claims, check each one")
+    vf.add_argument("text")
+    vf.add_argument("--side", choices=["PRO", "CON"], default="PRO")
+    vf.add_argument("--budget", type=int, default=MAX_TOOL_CALLS, help="tool calls per claim")
+    _model_options(vf)
     args = parser.parse_args(argv)
-    if args.command == "check":
-        check(args)
-    else:
-        extract(args)
+    {"extract": extract, "check": check, "verify": verify}[args.command](args)
 
 
 def extract(args: argparse.Namespace) -> None:
@@ -90,6 +93,26 @@ def check(args: argparse.Namespace) -> None:
         print(f"[{n}] {call.tool} {json.dumps(call.args, ensure_ascii=False)} -> {outcome}")
     print(json.dumps(run.verdict.model_dump(mode="json"), ensure_ascii=False))
     print(f"-- {len(run.calls)} of {args.budget} tool calls in {seconds:.1f}s")
+
+
+def verify(args: argparse.Namespace) -> None:
+    from arena.verifier.fakes import fake_toolbox
+    from arena.verifier.verifier import make_verifier
+
+    turn = Turn(debate_id="cli", turn_id="t1", speaker="A", side=Side(args.side), round=1,
+                text=args.text)
+    verifier = make_verifier(_backend(args), fake_toolbox(), think=args.think,
+                             max_calls=args.budget)
+    start = time.perf_counter()
+    verdicts = verifier.verify_turn(turn)
+    seconds = time.perf_counter() - start
+    for claim, run in zip(verifier.last_claims, verifier.last_runs):
+        v = run.verdict
+        print(f"{claim.claim_id} [{claim.kind.value}, p{claim.priority}] {claim.text}")
+        print(f"   -> {v.label.value} after {len(run.calls)} tool calls: {v.rationale}")
+        for quote, url in zip(v.quotes, v.urls):
+            print(f'      "{quote}" {url}')
+    print(f"-- {len(verdicts)} verdicts in {seconds:.1f}s")
 
 
 if __name__ == "__main__":
