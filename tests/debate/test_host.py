@@ -1,4 +1,4 @@
-"""Tests for the host. They use pretend players, so no AI model is needed.
+"""Tests for the debate. They use pretend players, so no AI model is needed.
 
 Run with: python -m pytest tests
 """
@@ -7,26 +7,44 @@ import sys
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "arena" / "debate"))
 
 from host import Host  # noqa: E402
-from players import Turn  # noqa: E402
+from memory import build_context  # noqa: E402
+from players import Answer, Claim, Speech, Turn  # noqa: E402
 
 
 class PretendPlayer:
-    """Says a numbered sentence. Can be told to crash on one speech."""
+    """Says a numbered sentence and always gives the same answer. Can be told to crash on one speech."""
 
     def __init__(self, side):
         self.side = side
-        self.spoken = 0
+        self.contexts = []
+        self.answered = []
+        self.reply = Answer(action="retract", defence="")
         self.crash_at = None
 
-    def speak(self, motion, kind, history):
-        if len(history) == self.crash_at:
+    def speak(self, motion, kind, context):
+        if len(self.contexts) == self.crash_at:
             raise ConnectionError("LM Studio stopped")
-        self.spoken += 1
-        return Turn(side=self.side, kind=kind, text=f"speech {len(history)}")
+        self.contexts.append(context)
+        return Turn(side=self.side, kind=kind, text=f"{self.side} speech {len(self.contexts)}")
+
+    def answer(self, motion, claim):
+        self.answered.append(claim.id)
+        return self.reply
+
+
+class PretendChecker:
+    """Says that every speech is false, and accepts only the defence "good"."""
+
+    def check(self, motion, turn):
+        return [{"text": turn.text, "label": "Refuted-minor", "reason": "wrong."}]
+
+    def recheck(self, motion, claim, defence):
+        return defence == "good"
 
 
 @pytest.fixture
@@ -34,56 +52,106 @@ def players():
     return {"PRO": PretendPlayer("PRO"), "CON": PretendPlayer("CON")}
 
 
+@pytest.fixture
+def make_host(players, tmp_path):
+    def make(**parts):
+        return Host(players, summarise=lambda motion, summary, turn: f"{summary}[{turn.text}]",
+                    save_file=tmp_path / "saves.sqlite", **parts)
+    return make
+
+
 def last(states):
     return list(states)[-1]
 
 
-def test_players_take_turns_in_the_right_order(players, tmp_path):
-    turns = last(Host(players, save_file=tmp_path / "s.sqlite").run("motion", rounds=3))["turns"]
-    assert [turn["side"] for turn in turns] == ["PRO", "CON"] * 4
-    assert [turn["kind"] for turn in turns] == ["opening"] * 2 + ["rebuttal"] * 4 + ["closing"] * 2
+# ---- Order and saving
+
+def test_players_take_turns_in_the_right_order(make_host):
+    turns = last(make_host().run("motion", rounds=3))["turns"]
+    assert [turn["side"] for turn in turns] == ["PRO", "CON"] * 3
+    assert [turn["kind"] for turn in turns] == ["opening"] * 2 + ["rebuttal"] * 4
 
 
-def test_one_round_has_no_rebuttals(players, tmp_path):
-    turns = last(Host(players, save_file=tmp_path / "s.sqlite").run("motion", rounds=1))["turns"]
-    assert [turn["kind"] for turn in turns] == ["opening"] * 2 + ["closing"] * 2
+def test_the_judge_sees_every_speech(make_host):
+    host = make_host(judge=lambda motion, turns: {"winner": f"{len(turns)} speeches"})
+    assert last(host.run("motion", rounds=2))["verdict"] == {"winner": "4 speeches"}
 
 
-def test_every_speech_is_checked_and_the_judge_sees_them_all(players, tmp_path):
-    host = Host(players, check=lambda motion, turn: [{"claim": turn.text}],
-                judge=lambda motion, turns: {"winner": f"{len(turns)} speeches"}, save_file=tmp_path / "s.sqlite")
-    state = last(host.run("motion", rounds=2))
-    assert [claim["claim"] for claim in state["claims"]] == [f"speech {n}" for n in range(6)]
-    assert state["verdict"] == {"winner": "6 speeches"}
-
-
-def test_a_crashed_debate_continues_where_it_stopped(players, tmp_path):
-    players["PRO"].crash_at = 4
+def test_a_crashed_debate_continues_where_it_stopped(make_host, players):
+    players["PRO"].crash_at = 2
     with pytest.raises(ConnectionError):
-        list(Host(players, save_file=tmp_path / "s.sqlite").run("motion", rounds=3))
+        list(make_host(checker=PretendChecker()).run("motion", rounds=3))
     players["PRO"].crash_at = None
 
-    turns = last(Host(players, save_file=tmp_path / "s.sqlite").run("motion", rounds=3))["turns"]
-    assert [turn["text"] for turn in turns] == [f"speech {n}" for n in range(8)]
-    assert players["PRO"].spoken + players["CON"].spoken == 8  # no speech was made twice
+    state = last(make_host(checker=PretendChecker()).run("motion", rounds=3))
+    assert len(state["turns"]) == 6
+    assert len(players["PRO"].contexts) == len(players["CON"].contexts) == 3  # no speech was made twice
+    assert players["PRO"].answered == ["c1", "c3", "c5"]  # and no claim was answered twice
 
 
-def test_a_finished_debate_is_shown_again_unless_new(players, tmp_path):
-    host = Host(players, save_file=tmp_path / "s.sqlite")
-    first = last(host.run("motion", rounds=1))
-    assert last(host.run("motion", rounds=1)) == first
-    assert players["PRO"].spoken == 2
-    list(host.run("motion", rounds=1, new=True))
-    assert players["PRO"].spoken == 4
+def test_a_finished_debate_is_shown_again_unless_new(make_host, players):
+    first = last(make_host().run("motion", rounds=1))
+    assert last(make_host().run("motion", rounds=1)) == first
+    assert len(players["PRO"].contexts) == 1
+    list(make_host().run("motion", rounds=1, new=True))
+    assert len(players["PRO"].contexts) == 2
 
 
-def test_different_motions_are_saved_separately(players, tmp_path):
-    host = Host(players, save_file=tmp_path / "s.sqlite")
-    list(host.run("first motion", rounds=1))
-    assert last(host.run("second motion", rounds=1))["motion"] == "second motion"
-    assert players["PRO"].spoken == 4
+def test_different_motions_and_checkers_are_saved_separately(make_host, players):
+    list(make_host().run("first", rounds=1))
+    list(make_host().run("second", rounds=1))
+    list(make_host(checker=PretendChecker()).run("first", rounds=1))
+    assert len(players["PRO"].contexts) == 3
 
 
-def test_zero_rounds_is_refused(players, tmp_path):
+def test_zero_rounds_is_refused(make_host):
     with pytest.raises(ValueError):
-        list(Host(players, save_file=tmp_path / "s.sqlite").run("motion", rounds=0))
+        list(make_host().run("motion", rounds=0))
+
+
+# ---- Memory
+
+def test_a_player_sees_the_summary_and_only_the_last_speech(make_host, players):
+    list(make_host().run("motion", rounds=2))
+    assert players["PRO"].contexts[0] == "Nobody has spoken yet."
+    assert "[PRO speech 1][CON speech 1]" in players["PRO"].contexts[1]
+    assert players["PRO"].contexts[1].endswith("YOUR OPPONENT just said:\nCON speech 1")
+
+
+def test_both_players_see_refuted_claims_but_not_the_others():
+    def claim(label, status):
+        return Claim(id="c1", side="PRO", text=f"{label} fact", label=label, reason="Because.", status=status)
+
+    claims = [claim("Refuted-major", "retracted"), claim("Supported", "final")]
+    turns = [Turn(side="PRO", kind="opening", text="hello")]
+    assert 'YOUR OPPONENT said: "Refuted-major fact"' in build_context("CON", "", turns, claims)
+    assert 'YOU said: "Refuted-major fact"' in build_context("PRO", "", turns, claims)
+    assert "Supported fact" not in build_context("CON", "", turns, claims)
+
+
+# ---- The "you lied" rule
+
+@pytest.mark.parametrize("action, defence, status", [
+    ("retract", "", "retracted"), ("defend", "good", "overturned"), ("defend", "bad", "upheld")])
+def test_every_refuted_claim_is_answered_exactly_once(make_host, players, action, defence, status):
+    for player in players.values():
+        player.reply = Answer(action=action, defence=defence)
+    claims = last(make_host(checker=PretendChecker()).run("motion", rounds=2))["claims"]
+    assert [claim["status"] for claim in claims] == [status] * 4
+    assert players["PRO"].answered == ["c1", "c3"] and players["CON"].answered == ["c2", "c4"]
+
+
+def test_claims_that_are_not_refuted_need_no_answer(make_host, players):
+    checker = PretendChecker()
+    checker.check = lambda motion, turn: [{"text": "x", "label": "Supported"}]
+    claims = last(make_host(checker=checker).run("motion", rounds=1))["claims"]
+    assert [claim["status"] for claim in claims] == ["final"] * 2
+    assert players["PRO"].answered == []
+
+
+def test_bad_replies_are_refused():
+    for bad in ("", "word " * 251):
+        with pytest.raises(ValidationError):
+            Speech(speech=bad)
+    with pytest.raises(ValidationError):
+        Answer(action="defend", defence=" ")
