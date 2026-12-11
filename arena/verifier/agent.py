@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from string import Template
@@ -14,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from arena.core.llm import ChatBackend, StructuredModel, StructuredOutputError
 from arena.core.schemas import Claim, ClaimKind, Evidence, Verdict, VerdictLabel
+from arena.verifier.citations import found_citations
 from arena.verifier.tools import MAX_TOOL_CALLS, ToolBox, ToolBudget, ToolCall
 
 log = logging.getLogger(__name__)
@@ -155,7 +155,7 @@ class ClaimAgent:
     def _finish(self, state: AgentState) -> dict:
         claim, step = state["claim"], state["step"]
         if step is not None and step.action == "verdict":
-            quotes, urls = self._found_citations(step, state["evidence"])
+            quotes, urls = found_citations(step.quotes, step.urls, state["evidence"])
             if step.label is not VerdictLabel.UNVERIFIABLE and not quotes:
                 return {"verdict": self._unverifiable(
                     claim, "The model's verdict cited nothing the tools had returned.", 0.0)}
@@ -177,7 +177,7 @@ class ClaimAgent:
             return "call a tool to search for evidence before giving a verdict."
         if step.label is VerdictLabel.UNVERIFIABLE:
             return None
-        quotes, urls = self._found_citations(step, state["evidence"])
+        quotes, urls = found_citations(step.quotes, step.urls, state["evidence"])
         missing = ([q for q in step.quotes if q not in quotes]
                    + [u for u in step.urls if u not in urls])
         if not quotes:
@@ -186,17 +186,6 @@ class ClaimAgent:
         if missing:
             return "these were not in any tool result: " + "; ".join(missing)
         return None
-
-    @staticmethod
-    def _found_citations(step: AgentStep, evidence: list[Evidence]) -> tuple[list[str], list[str]]:
-        """The quotes and URLs of `step` that really appear in the evidence the tools returned.
-        A quote may be part of a passage; case, spacing and outer quote marks don't matter."""
-        passages = [_squash(e.quote) for e in evidence]
-        found_urls = {e.url.rstrip("/") for e in evidence}
-        quotes = [q for q in step.quotes
-                  if len(_squash(q)) >= 10 and any(_squash(q) in p for p in passages)]
-        urls = [u for u in step.urls if u.rstrip("/") in found_urls]
-        return quotes, urls
 
 
 
@@ -215,8 +204,3 @@ class ClaimAgent:
     def _unverifiable(claim: Claim, rationale: str, confidence: float) -> Verdict:
         return Verdict(claim_id=claim.claim_id, label=VerdictLabel.UNVERIFIABLE,
                        rationale=rationale, confidence=confidence)
-
-
-def _squash(text: str) -> str:
-    """Lowercase, single spaces, no outer quote marks or final full stop: for matching quotes."""
-    return re.sub(r"\s+", " ", text).strip().strip("\"'“”‘’").rstrip(".").strip().lower()
