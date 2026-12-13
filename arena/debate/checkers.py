@@ -1,8 +1,11 @@
-"""Stand-ins for P4's fact-checker, until the real one is ready.
+"""Stand-ins for the parts other people build, until the real ones are ready.
 
-A checker needs two functions:
+The fact-checker (P4) needs two functions:
     check(motion, turn)             the facts found in a speech, each with a text, a label and a reason
     recheck(motion, claim, defence) True if the player's defence is good enough
+The insult check (P3) is one function:  text -> True if it contains an insult
+The judge (P6) is one function:         motion, turns -> a score from 0 to 100 for each side
+                                        It scores only the arguments, so it never sees the refuted claims.
 """
 
 import re
@@ -34,3 +37,21 @@ class FakeChecker(NoChecker):
 
     def recheck(self, motion, claim, defence):
         return "http" in defence
+
+
+def no_insult_check(text: str) -> bool:
+    return False
+
+
+def fake_insult_check(text: str) -> bool:
+    """Only for testing: looks for a few words."""
+    return bool(re.search(r"\b(idiots?|stupid|morons?|liars?)\b", text, re.I))
+
+
+def no_judge(motion: str, turns: list[Turn]) -> None:
+    return None
+
+
+def fake_judge(motion: str, turns: list[Turn]) -> dict:
+    """Only for testing: both sides get the same score, so only the facts decide."""
+    return {"PRO": 70, "CON": 70}

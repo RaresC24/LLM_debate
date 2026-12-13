@@ -62,6 +62,7 @@ class Speech(BaseModel):
 class Answer(BaseModel):
     """The player's answer to one refuted claim."""
 
+    thinking: str  # comes first, so the model thinks before it chooses
     action: Literal["retract", "defend"]
     defence: str
 
@@ -105,12 +106,13 @@ The fact-checker says this claim of yours is false:
 "{claim}"
 Reason: {reason}
 
-Choose one action:
+The fact-checker is usually right, but it can be wrong.
+First write in "thinking", in one or two sentences, what you know about this claim and who is right.
+If you are right, defend. If the fact-checker is right or you do not know, retract.
 - "retract": you take the claim back and lose only half of the points. Leave "defence" empty.
 - "defend": you insist that the claim is TRUE and say why in one or two sentences, with a source if you have one. \
 If the fact-checker accepts it you lose nothing. If not, you lose all the points.
-You can only answer once. If you agree that the claim is false or you are not sure, choose "retract". \
-Never invent a source."""
+You can only answer once. Never invent a source."""
 
 
 # ---- Talking to the model --------------------------------------------------------

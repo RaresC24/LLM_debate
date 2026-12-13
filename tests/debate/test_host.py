@@ -23,7 +23,7 @@ class PretendPlayer:
         self.side = side
         self.contexts = []
         self.answered = []
-        self.reply = Answer(action="retract", defence="")
+        self.reply = Answer(thinking="", action="retract", defence="")
         self.crash_at = None
 
     def speak(self, motion, kind, context):
@@ -73,8 +73,8 @@ def test_players_take_turns_in_the_right_order(make_host):
 
 
 def test_the_judge_sees_every_speech(make_host):
-    host = make_host(judge=lambda motion, turns: {"winner": f"{len(turns)} speeches"})
-    assert last(host.run("motion", rounds=2))["verdict"] == {"winner": "4 speeches"}
+    host = make_host(judge=lambda motion, turns: {"PRO": len(turns), "CON": 0})
+    assert last(host.run("motion", rounds=2))["result"]["judge"]["PRO"] == 4
 
 
 def test_a_crashed_debate_continues_where_it_stopped(make_host, players):
@@ -135,7 +135,7 @@ def test_both_players_see_refuted_claims_but_not_the_others():
     ("retract", "", "retracted"), ("defend", "good", "overturned"), ("defend", "bad", "upheld")])
 def test_every_refuted_claim_is_answered_exactly_once(make_host, players, action, defence, status):
     for player in players.values():
-        player.reply = Answer(action=action, defence=defence)
+        player.reply = Answer(thinking="", action=action, defence=defence)
     claims = last(make_host(checker=PretendChecker()).run("motion", rounds=2))["claims"]
     assert [claim["status"] for claim in claims] == [status] * 4
     assert players["PRO"].answered == ["c1", "c3"] and players["CON"].answered == ["c2", "c4"]
@@ -154,4 +154,16 @@ def test_bad_replies_are_refused():
         with pytest.raises(ValidationError):
             Speech(speech=bad)
     with pytest.raises(ValidationError):
-        Answer(action="defend", defence=" ")
+        Answer(thinking="", action="defend", defence=" ")
+
+
+# ---- Claims and insults reach the score
+
+def test_claims_and_insults_lower_the_score(make_host, players):
+    # Each side: one minor claim taken back (-5). PRO also insults (-10).
+    host = make_host(checker=PretendChecker(), insult_check=lambda text: text.startswith("PRO"),
+                     judge=lambda motion, turns: {"PRO": 70, "CON": 70})
+    result = last(host.run("motion", rounds=1))["result"]
+    assert result["facts"] == {"PRO": 85, "CON": 95}
+    assert result["final"] == {"PRO": 76, "CON": 80}
+    assert result["winner"] == "CON"

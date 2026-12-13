@@ -4,8 +4,9 @@
 
     answer    the next player retracts or defends its refuted claims
     speak     the same player gives a speech
-    check     the fact-checker looks at the speech
+    check     the fact-checker and the insult check look at the speech
     remember  the summary of the debate is updated
+    judge     the judge scores the arguments, and scoring.py calculates the winner
 
 After the last speech both players answer once more, so no refuted claim is left open.
 This is normal code, not AI. If the debate crashes, run the same command again
@@ -14,8 +15,8 @@ and it continues from the last finished step.
 Try it (LM Studio must be running):
     python arena/debate/host.py
     python arena/debate/host.py "Cities should ban private cars from their centres." --rounds 1
-    python arena/debate/host.py --fake-checker   (try the retract/defend rule with made-up verdicts)
-    python arena/debate/host.py --new            (forget the saved debate and start again)
+    python arena/debate/host.py --fake   (use made-up verdicts and scores, only for testing)
+    python arena/debate/host.py --new    (forget the saved debate and start again)
 """
 
 import argparse
@@ -29,9 +30,10 @@ from typing import TypedDict
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 
-from checkers import FakeChecker, NoChecker
+from checkers import FakeChecker, NoChecker, fake_insult_check, fake_judge, no_insult_check, no_judge
 from memory import build_context, update_summary
 from players import MODEL, Claim, Player, Side, Turn
+from scoring import result
 
 SAVE_FILE = Path(__file__).resolve().parents[2] / "runs" / "debates.sqlite"
 
@@ -43,13 +45,9 @@ class State(TypedDict):
     rounds: int
     turns: list[dict]   # the speeches so far
     claims: list[dict]  # what the fact-checker found
+    insults: dict       # how many speeches of each side had insults
     summary: str        # short notes of the debate
-    verdict: dict       # what the judge decided
-
-
-def no_judge(motion: str, turns: list[Turn]) -> dict:
-    """P6's judge goes here. Until then, nobody wins."""
-    return {"winner": "not judged yet"}
+    result: dict        # the scores and the winner
 
 
 def next_side(state: State) -> Side:
@@ -61,10 +59,11 @@ def speeches_done(state: State) -> bool:
 
 
 class Host:
-    def __init__(self, players: dict[Side, Player], checker=None, judge: Callable = no_judge,
-                 summarise: Callable = update_summary, save_file: Path = SAVE_FILE):
+    def __init__(self, players: dict[Side, Player], checker=None, insult_check: Callable = no_insult_check,
+                 judge: Callable = no_judge, summarise: Callable = update_summary, save_file: Path = SAVE_FILE):
         self.players = players
         self.checker = checker or NoChecker()
+        self.insult_check = insult_check
         self.judge = judge
         self.summarise = summarise
         self.save_file = Path(save_file)
@@ -101,7 +100,9 @@ class Host:
         for found in self.checker.check(state["motion"], turn):
             status = "open" if found["label"].startswith("Refuted") else "final"
             claims.append(Claim(id=f"c{len(claims) + 1}", side=turn.side, status=status, **found).model_dump())
-        return {"claims": claims}
+        insults = dict(state["insults"])
+        insults[turn.side] += self.insult_check(turn.text)  # True counts as 1
+        return {"claims": claims, "insults": insults}
 
     def remember_step(self, state: State) -> dict:
         if speeches_done(state):
@@ -109,7 +110,8 @@ class Host:
         return {"summary": self.summarise(state["motion"], state["summary"], Turn(**state["turns"][-1]))}
 
     def judge_step(self, state: State) -> dict:
-        return {"verdict": self.judge(state["motion"], [Turn(**turn) for turn in state["turns"]])}
+        judge_scores = self.judge(state["motion"], [Turn(**turn) for turn in state["turns"]])
+        return {"result": result(judge_scores, [Claim(**claim) for claim in state["claims"]], state["insults"])}
 
     def _build_graph(self, connection: sqlite3.Connection):
         graph = StateGraph(State)
@@ -134,8 +136,9 @@ class Host:
         """
         if rounds < 1:
             raise ValueError("A debate needs at least 1 round")
-        # Same motion, rounds and checker = same id = same saved debate.
-        setup = f"{type(self.checker).__name__} {rounds} {motion}"
+        # Same motion, rounds and parts = same id = same saved debate.
+        parts = (type(self.checker).__name__, self.insult_check.__name__, self.judge.__name__)
+        setup = f"{parts} {rounds} {motion}"
         debate_id = hashlib.sha256(setup.encode()).hexdigest()[:16]
         settings = {"configurable": {"thread_id": debate_id}, "recursion_limit": 8 * rounds + 10}
 
@@ -152,7 +155,8 @@ class Host:
                     return
                 start = None  # tells LangGraph to continue from the save
             else:
-                start = State(motion=motion, rounds=rounds, turns=[], claims=[], summary="", verdict={})
+                start = State(motion=motion, rounds=rounds, turns=[], claims=[], insults={"PRO": 0, "CON": 0},
+                              summary="", result={})
             # "sync" = finish saving before starting the next step.
             for step in graph.stream(start, settings, stream_mode="updates", durability="sync"):
                 yield graph.get_state(settings).values
@@ -165,15 +169,16 @@ def main() -> None:
     parser.add_argument("motion", nargs="?",
                         default="Nuclear energy should replace fossil fuels for electricity generation.")
     parser.add_argument("--rounds", type=int, default=3)
-    parser.add_argument("--fake-checker", action="store_true", help="use made-up verdicts, only for testing")
+    parser.add_argument("--fake", action="store_true", help="use made-up verdicts and scores, only for testing")
     parser.add_argument("--new", action="store_true", help="forget the saved debate and start again")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles reject some characters models write
 
-    host = Host({"PRO": Player("PRO"), "CON": Player("CON")}, FakeChecker() if args.fake_checker else NoChecker())
+    players = {"PRO": Player("PRO"), "CON": Player("CON")}
+    host = Host(players, FakeChecker(), fake_insult_check, fake_judge) if args.fake else Host(players)
     print(f"Motion: {args.motion}\nModel: {MODEL}", flush=True)
-    if args.fake_checker:
-        print("NOTE: the fact-checker is fake. Its verdicts mean nothing.", flush=True)
+    if args.fake:
+        print("NOTE: the fact-checker, insult check and judge are fake. The scores mean nothing.", flush=True)
     shown_turns, shown_claims = 0, {}
     for state in host.run(args.motion, args.rounds, args.new):
         for turn in state["turns"][shown_turns:]:
@@ -184,7 +189,14 @@ def main() -> None:
                 shown_claims[claim["id"]] = claim["status"]
                 print(f"\n  [{claim['id']}, {claim['side']}] {claim['label']}, {claim['status']}: {claim['text']}"
                       + (f"\n      Defence: {claim['defence']}" if claim["defence"] else ""), flush=True)
-    print(f"\nWinner: {state['verdict']['winner']}")
+    scores = state["result"]
+    print("\n=== Score ===")
+    for side in ("PRO", "CON"):
+        line = f"{side}: facts {scores['facts'][side]:g}"
+        if scores["final"]:
+            line += f", judge {scores['judge'][side]:g}, final {scores['final'][side]:g}"
+        print(line)
+    print(f"Winner: {scores['winner']}")
 
 
 if __name__ == "__main__":
