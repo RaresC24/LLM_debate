@@ -46,9 +46,21 @@ class TestSourceUrlHelper:
             ("https://www.reuters.com/business/energy/", False),
             ("https://notpolitifact.com/page", False),
             ("https://example.test/politifact.com", False),
+            ("http://snopes.com./x", True),
+            ("http://snopes\u3002com/x", True),
+            ("https://www.reuters.com//fact-check/x", True),
+            ("https://www.reuters.com/%66act-check/x", True),
+            ("https://www.reuters.com/Fact-Check/x", True),
+            ("https://www.reuters.com/x/../fact-check/y", True),
+            ("http://[abc/", False),
         ],
     )
-    def test_is_fact_check_url_matches_listed_sites_and_sections(
+    def test_is_fact_check_url_matches_listed_sites_and_sections_in_any_spelling(
         self, source_url: str, is_fact_check_url: bool
     ) -> None:
         assert SourceUrlHelper.is_fact_check_url(source_url) is is_fact_check_url
+
+    def test_build_dedupe_key_returns_an_unparsable_url_trimmed(self) -> None:
+        assert SourceUrlHelper.build_dedupe_key(" https://a.test:port/x ") == (
+            "https://a.test:port/x"
+        )
