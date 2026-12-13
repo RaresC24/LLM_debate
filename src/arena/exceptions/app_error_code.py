@@ -53,6 +53,12 @@ class AppErrorCode(Enum):
         "A vector store operation failed.",
     )
 
+    # 13000 web
+    SEARCH_PROVIDER_REQUEST_FAILED = (
+        13000,
+        "The search provider couldn't complete the search.",
+    )
+
     def __init__(self, code: int, message: str) -> None:
         """
         :param code: Stable number logs and results refer to

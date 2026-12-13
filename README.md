@@ -73,6 +73,8 @@ priority. Groups nest with `__`.
 | `LLM__API_KEY` | unset | API key of the model server; unset for local ones |
 | `LLM__TIMEOUT_SECONDS` | `300` | Timeout of one model call |
 | `HTTP_CLIENT__TIMEOUT_SECONDS` | `30` | Default timeout of outbound requests |
+| `WEB__SEARCH_PROVIDER_NAMES` | `["duckduckgo"]` | Search providers asked when the caller names none, as a JSON list: `duckduckgo`, `wikipedia` |
+| `WEB__IS_FACT_CHECK_BLOCKLIST_ENABLED` | `false` | Hide fact-check sites from searches, for evaluations on fact-checked claims |
 
 ## Errors
 
@@ -85,6 +87,7 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 10000 | generic: internal errors, external requests, model output |
 | 11000 | database |
 | 12000 | vector store |
+| 13000 | web research |
 
 | Code | Name | When |
 |---|---|---|
@@ -97,3 +100,4 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 11001 | `DATABASE_QUERY_FAILED` | a database operation failed |
 | 12000 | `VECTOR_STORE_UNAVAILABLE` | Qdrant doesn't answer |
 | 12001 | `VECTOR_STORE_QUERY_FAILED` | a Qdrant operation failed |
+| 13000 | `SEARCH_PROVIDER_REQUEST_FAILED` | a search provider failed or answered in an unexpected shape, rate limits included |

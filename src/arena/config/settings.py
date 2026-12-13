@@ -4,6 +4,8 @@ from functools import lru_cache
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from arena.web.models.search import SearchProviderName
+
 
 class Environment(StrEnum):
     """Where the app runs; LOCAL logs readable text, the others JSON lines."""
@@ -82,6 +84,22 @@ class HttpClientSettings(BaseModel):
     )
 
 
+class WebSettings(BaseModel):
+    """Web research: which search providers answer, and what they may return."""
+
+    search_provider_names: list[SearchProviderName] = Field(
+        default=[SearchProviderName.DUCKDUCKGO],
+        min_length=1,
+        description="Search providers asked when the caller names none, in order, "
+        'as a JSON list, e.g. ["duckduckgo", "wikipedia"]',
+    )
+    is_fact_check_blocklist_enabled: bool = Field(
+        default=False,
+        description="Whether searches hide fact-check sites, so an evaluation on "
+        "fact-checked claims can't read the answers",
+    )
+
+
 class AppSettings(BaseSettings):
     """
     Every setting of the app, read from the environment and `.env`.
@@ -113,6 +131,7 @@ class AppSettings(BaseSettings):
     http_client: HttpClientSettings = Field(
         default_factory=HttpClientSettings, description="Outbound HTTP requests"
     )
+    web: WebSettings = Field(default_factory=WebSettings, description="Web research")
 
 
 @lru_cache

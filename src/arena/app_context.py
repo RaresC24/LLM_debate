@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Self
 
@@ -9,6 +9,15 @@ from arena.helper.http_client import HttpClient
 from arena.helper.llm_client import LlmClient
 from arena.services.health import HealthService
 from arena.vector_store.vector_store import VectorStore
+from arena.web.models.search import SearchProviderName
+from arena.web.search_providers.duckduckgo_search_provider import (
+    DuckDuckGoSearchProvider,
+)
+from arena.web.search_providers.search_provider import SearchProvider
+from arena.web.search_providers.wikipedia_search_provider import (
+    WikipediaSearchProvider,
+)
+from arena.web.services.search import SearchService
 
 logger = get_logger(__name__)
 
@@ -30,6 +39,7 @@ class AppContext:
         vector_store: VectorStore,
         http_client: HttpClient,
         llm_client: LlmClient,
+        search_providers: Mapping[SearchProviderName, SearchProvider],
     ) -> None:
         """
         :param app_settings: Settings the services are built with
@@ -37,12 +47,14 @@ class AppContext:
         :param vector_store: The Qdrant connection
         :param http_client: The one outbound HTTP client
         :param llm_client: The one model client
+        :param search_providers: Every search provider, by name
         """
         self._app_settings = app_settings
         self._database = database
         self._vector_store = vector_store
         self._http_client = http_client
         self._llm_client = llm_client
+        self._search_providers = search_providers
 
     @classmethod
     @asynccontextmanager
@@ -65,13 +77,21 @@ class AppContext:
             http_client = HttpClient(app_settings.http_client)
             exit_stack.push_async_callback(http_client.close)
             llm_client = LlmClient(app_settings.llm, http_client)
+            search_providers = cls._build_search_providers(http_client)
             logger.info(
                 "Started {} {} in {} environment",
                 app_settings.app.name,
                 app_settings.app.version,
                 app_settings.environment.value,
             )
-            yield cls(app_settings, database, vector_store, http_client, llm_client)
+            yield cls(
+                app_settings,
+                database,
+                vector_store,
+                http_client,
+                llm_client,
+                search_providers,
+            )
             logger.info("Shutting down {}", app_settings.app.name)
 
     def build_health_service(self) -> HealthService:
@@ -81,3 +101,21 @@ class AppContext:
         :return: A health service over this context's stores
         """
         return HealthService(self._app_settings.app, self._database, self._vector_store)
+
+    def build_search_service(self) -> SearchService:
+        """
+        Build the service that searches the web.
+
+        :return: A search service over every search provider
+        """
+        return SearchService(self._app_settings.web, self._search_providers)
+
+    @staticmethod
+    def _build_search_providers(
+        http_client: HttpClient,
+    ) -> dict[SearchProviderName, SearchProvider]:
+        """Build one provider per search engine the app knows."""
+        return {
+            SearchProviderName.DUCKDUCKGO: DuckDuckGoSearchProvider(),
+            SearchProviderName.WIKIPEDIA: WikipediaSearchProvider(http_client),
+        }

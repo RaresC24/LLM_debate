@@ -2,6 +2,7 @@ import pytest
 from pydantic import SecretStr, ValidationError
 
 from arena.config.settings import AppSettings, Environment, LogLevel
+from arena.web.models.search import SearchProviderName
 
 
 class TestAppSettings:
@@ -34,6 +35,33 @@ class TestAppSettings:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setenv("LOGGING__LEVEL", "VERBOSE")
+
+        with pytest.raises(ValidationError):
+            AppSettings()
+
+    def test_asks_duckduckgo_and_shows_fact_check_sites_by_default(self) -> None:
+        app_settings = AppSettings()
+
+        assert app_settings.web.search_provider_names == [SearchProviderName.DUCKDUCKGO]
+        assert app_settings.web.is_fact_check_blocklist_enabled is False
+
+    def test_reads_the_search_providers_as_a_json_list(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("WEB__SEARCH_PROVIDER_NAMES", '["wikipedia", "duckduckgo"]')
+
+        app_settings = AppSettings()
+
+        assert app_settings.web.search_provider_names == [
+            SearchProviderName.WIKIPEDIA,
+            SearchProviderName.DUCKDUCKGO,
+        ]
+
+    @pytest.mark.parametrize("search_provider_names", ['["altavista"]', "[]"])
+    def test_fails_when_the_search_providers_are_unknown_or_none(
+        self, monkeypatch: pytest.MonkeyPatch, search_provider_names: str
+    ) -> None:
+        monkeypatch.setenv("WEB__SEARCH_PROVIDER_NAMES", search_provider_names)
 
         with pytest.raises(ValidationError):
             AppSettings()
