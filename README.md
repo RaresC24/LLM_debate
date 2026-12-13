@@ -74,6 +74,26 @@ deterministic fake in `src/arena/services/fake_debate_tools.py`, over a few test
 | `fetch_page` | read the main text of a page | P1 |
 | `ingest` | add a page to a motion's local evidence | P2 |
 | `extract_claims` | split a debate turn into at most 4 checkable claims | P4 |
+| `ledger_lookup` | find a claim already checked in this debate | P3 |
+| `ledger_add` | record the first verdict on a claim | P3 |
+| `ledger_update` | change a recorded claim's verdict or status | P3 |
+| `get_ledger` | read every checked claim of a debate, optionally with its history | P3 |
+
+### Claim ledger
+
+The ledger is the debate's memory of checked claims, in the SQLite database (`make migrate`
+creates its tables). Each entry holds the claim, the side that made it, the current verdict
+(label, quotes, page addresses, rationale, confidence) and a status: `checked`, then
+`retracted` by the debater, or `overturned` or `upheld` after a defence is rechecked.
+
+- **History:** every write adds a row to `ledger_revisions`, and the database refuses to
+  change those rows, so earlier verdicts are never lost. `get_ledger` with
+  `with_history` returns them.
+- **Retries:** every write carries an idempotency key. Sending the same write again with
+  the same key returns the entry without writing twice; using the key for a different
+  write is an error.
+- **Lookup:** `ledger_lookup` matches the same words, or claims sharing at least 60% of
+  their content words, within one debate.
 
 ## Configuration
 
@@ -106,6 +126,7 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 11000 | database |
 | 12000 | vector store |
 | 13000 | debate tools |
+| 14000 | claim ledger |
 
 | Code | Name | When |
 |---|---|---|
@@ -119,3 +140,7 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 12000 | `VECTOR_STORE_UNAVAILABLE` | Qdrant doesn't answer |
 | 12001 | `VECTOR_STORE_QUERY_FAILED` | a Qdrant operation failed |
 | 13000 | `PAGE_NOT_FOUND` | a page can't be fetched or read |
+| 14000 | `LEDGER_ENTRY_NOT_FOUND` | an update names a claim the ledger doesn't have |
+| 14001 | `LEDGER_ENTRY_EXISTS` | an add names a claim the ledger already has |
+| 14002 | `LEDGER_IDEMPOTENCY_KEY_REUSED` | an idempotency key comes back with a different write |
+| 14003 | `LEDGER_UPDATE_EMPTY` | an update changes neither the verdict nor the status |

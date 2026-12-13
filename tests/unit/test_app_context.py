@@ -9,6 +9,7 @@ from arena.app_context import AppContext
 from arena.config.settings import AppSettings
 from arena.services.debate_tools import DebateToolBackends
 from arena.services.health import HealthService
+from arena.services.ledger import LedgerService
 
 APP_CONTEXT_MODULE = "arena.app_context"
 CLOSED_CLASS_NAMES = ("Database", "VectorStore", "HttpClient")
@@ -71,3 +72,10 @@ class TestAppContext:
     ) -> None:
         async with AppContext.open(AppSettings()) as app_context:
             assert isinstance(app_context.debate_tool_backends, DebateToolBackends)
+
+    @pytest.mark.asyncio
+    async def test_build_ledger_service_returns_a_ledger_service(
+        self, class_mocks: dict[str, MagicMock]
+    ) -> None:
+        async with AppContext.open(AppSettings()) as app_context:
+            assert isinstance(app_context.build_ledger_service(), LedgerService)

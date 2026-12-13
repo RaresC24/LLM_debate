@@ -12,7 +12,7 @@ from arena.app_context import AppContext
 from arena.config.logging import get_logger
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
-from arena.mcp import claims, evidence, health, web
+from arena.mcp import claims, evidence, health, ledger, web
 
 logger = get_logger(__name__)
 
@@ -44,6 +44,10 @@ class DebateToolsServer:
             web.fetch_page,
             web.ingest,
             claims.extract_claims,
+            ledger.ledger_lookup,
+            ledger.ledger_add,
+            ledger.ledger_update,
+            ledger.get_ledger,
         ):
             self._add_tool(tool_handler)
 

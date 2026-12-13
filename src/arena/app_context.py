@@ -10,6 +10,7 @@ from arena.helper.llm_client import LlmClient
 from arena.services.debate_tools import DebateToolBackends
 from arena.services.fake_debate_tools import build_fake_debate_tool_backends
 from arena.services.health import HealthService
+from arena.services.ledger import LedgerService
 from arena.vector_store.vector_store import VectorStore
 
 logger = get_logger(__name__)
@@ -100,3 +101,11 @@ class AppContext:
         :return: A health service over this context's stores
         """
         return HealthService(self._app_settings.app, self._database, self._vector_store)
+
+    def build_ledger_service(self) -> LedgerService:
+        """
+        Build the service that reads and writes the claim ledger.
+
+        :return: A ledger service over this context's database
+        """
+        return LedgerService(self._database)

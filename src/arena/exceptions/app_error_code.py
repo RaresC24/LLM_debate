@@ -59,6 +59,24 @@ class AppErrorCode(Enum):
         "The page can't be found or read.",
     )
 
+    # 14000 claim ledger
+    LEDGER_ENTRY_NOT_FOUND = (
+        14000,
+        "The ledger has no entry for this claim.",
+    )
+    LEDGER_ENTRY_EXISTS = (
+        14001,
+        "The ledger already has an entry for this claim; update it instead.",
+    )
+    LEDGER_IDEMPOTENCY_KEY_REUSED = (
+        14002,
+        "This idempotency key was already used for a different write.",
+    )
+    LEDGER_UPDATE_EMPTY = (
+        14003,
+        "A ledger update must change the verdict or the status.",
+    )
+
     def __init__(self, code: int, message: str) -> None:
         """
         :param code: Stable number logs and results refer to
