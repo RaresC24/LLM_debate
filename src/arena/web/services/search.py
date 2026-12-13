@@ -3,8 +3,13 @@ from itertools import zip_longest
 
 from arena.config.logging import get_logger
 from arena.config.settings import WebSettings
+from arena.database.database import Database
+from arena.exceptions.app_error_code import AppErrorCode
+from arena.exceptions.app_exception import AppException
 from arena.web.helper.source_url_helper import SourceUrlHelper
+from arena.web.mapper.web_search_mapper import WebSearchMapper
 from arena.web.models.search import SearchProviderName, SearchResultModel
+from arena.web.repository.web_search import WebSearchRepository
 from arena.web.search_providers.search_provider import SearchProvider
 
 logger = get_logger(__name__)
@@ -13,20 +18,28 @@ logger = get_logger(__name__)
 class SearchService:
     """
     Searches the web with one or several providers and returns one clean list, the
-    same whichever providers answered. Stateless.
+    same whichever providers answered. Each provider's answer is kept in the web
+    cache, so a search is sent once. Stateless.
     """
 
     def __init__(
         self,
         web_settings: WebSettings,
         search_providers: Mapping[SearchProviderName, SearchProvider],
+        database: Database,
+        web_search_mapper: WebSearchMapper,
     ) -> None:
         """
-        :param web_settings: Default providers and whether fact-check sites are hidden
+        :param web_settings: Default providers, whether fact-check sites are hidden
+            and whether only the cache answers
         :param search_providers: Every provider the app can ask, by name
+        :param database: Database holding the web cache
+        :param web_search_mapper: Converts cached searches to results and back
         """
         self._web_settings = web_settings
         self._search_providers = search_providers
+        self._database = database
+        self._web_search_mapper = web_search_mapper
 
     async def find_search_results(
         self,
@@ -40,7 +53,8 @@ class SearchService:
         Several providers are merged by rank: every provider's best result first,
         then every provider's second. Results without an http(s) URL, a page already
         listed and, while the blocklist is on, fact-check sites are dropped; titles
-        and snippets are trimmed.
+        and snippets are trimmed. A provider's cached answer to the same search is
+        used instead of asking it again.
 
         :param query: What to search for
         :param result_count: The most results to return
@@ -48,15 +62,15 @@ class SearchService:
             configured ones
         :return: The results, best first, ranked from 1
         :raises AppException: SEARCH_PROVIDER_REQUEST_FAILED when a provider can't
-            answer
+            answer; WEB_CACHE_MISS_IN_FROZEN_MODE when frozen mode is on and a
+            provider's answer isn't cached; DATABASE_QUERY_FAILED when the cache
+            can't be read or written
         """
         provider_names = (
             search_provider_names or self._web_settings.search_provider_names
         )
         result_lists = [
-            await self._search_providers[provider_name].find_search_results(
-                query, result_count
-            )
+            await self._find_provider_results(provider_name, query, result_count)
             for provider_name in provider_names
         ]
         search_results = self._merge_search_results(result_lists, result_count)
@@ -66,6 +80,44 @@ class SearchService:
             len(search_results),
         )
         return search_results
+
+    async def _find_provider_results(
+        self, provider_name: SearchProviderName, query: str, result_count: int
+    ) -> list[SearchResultModel]:
+        """Return one provider's answer from the web cache, or ask it and cache it."""
+        async with self._database.transactional_scope() as db_session:
+            web_search = await WebSearchRepository(
+                db_session
+            ).find_by_provider_name_and_query_and_result_count(
+                provider_name.value, query, result_count
+            )
+        if web_search is not None:
+            logger.debug("Answered the {} search from the web cache", provider_name)
+            return self._web_search_mapper.build_search_results(web_search)
+        self._raise_when_frozen(provider_name)
+        search_results = await self._search_providers[
+            provider_name
+        ].find_search_results(query, result_count)
+        async with self._database.transactional_scope() as db_session:
+            await WebSearchRepository(db_session).save(
+                self._web_search_mapper.build_web_search(
+                    provider_name, query, result_count, search_results
+                )
+            )
+        return search_results
+
+    def _raise_when_frozen(self, provider_name: SearchProviderName) -> None:
+        """
+        Refuse to ask a provider while frozen mode is on.
+
+        :raises AppException: WEB_CACHE_MISS_IN_FROZEN_MODE when it is on
+        """
+        if self._web_settings.is_frozen:
+            logger.warning("Frozen mode: the {} search isn't cached", provider_name)
+            raise AppException(
+                AppErrorCode.WEB_CACHE_MISS_IN_FROZEN_MODE,
+                details=[{"provider_name": provider_name.value}],
+            )
 
     def _merge_search_results(
         self, result_lists: list[list[SearchResultModel]], result_count: int

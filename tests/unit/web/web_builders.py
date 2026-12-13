@@ -1,7 +1,10 @@
 import socket
+from datetime import UTC, date, datetime
 from typing import Any
 
 from arena.models.http import HttpResponseModel
+from arena.web.models.page import PageContentType, PageModel
+from arena.web.models.search import SearchProviderName, SearchResultModel
 
 PUBLIC_ADDRESS = "93.184.215.14"
 ARTICLE_SENTENCE = (
@@ -76,3 +79,33 @@ def build_pdf(
     pdf += b"trailer\n<< /Size %d /Root 1 0 R /Info 6 0 R >>\n" % (len(pdf_objects) + 1)
     pdf += b"startxref\n%d\n%%%%EOF\n" % xref_offset
     return pdf
+
+
+def build_search_result(
+    source_url: str,
+    rank: int = 1,
+    provider_name: SearchProviderName = SearchProviderName.DUCKDUCKGO,
+    title: str = "Title",
+    snippet: str = "Snippet",
+) -> SearchResultModel:
+    return SearchResultModel(
+        title=title,
+        source_url=source_url,
+        snippet=snippet,
+        provider_name=provider_name,
+        rank=rank,
+    )
+
+
+def build_page(
+    source_url: str = "https://news.test/nuclear",
+    text: str = "Nuclear output rose in 2022.",
+) -> PageModel:
+    return PageModel(
+        source_url=source_url,
+        title="Nuclear power in France",
+        text=text,
+        published_on=date(2024, 3, 5),
+        content_type=PageContentType.HTML,
+        fetched_at=datetime(2026, 12, 13, 21, 0, tzinfo=UTC),
+    )

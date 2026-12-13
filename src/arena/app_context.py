@@ -11,6 +11,8 @@ from arena.services.health import HealthService
 from arena.vector_store.vector_store import VectorStore
 from arena.web.helper.page_extractor import PageExtractor
 from arena.web.helper.public_web_client import PublicWebClient
+from arena.web.mapper.web_page_mapper import WebPageMapper
+from arena.web.mapper.web_search_mapper import WebSearchMapper
 from arena.web.models.search import SearchProviderName
 from arena.web.search_providers.duckduckgo_search_provider import (
     DuckDuckGoSearchProvider,
@@ -46,6 +48,8 @@ class AppContext:
         search_providers: Mapping[SearchProviderName, SearchProvider],
         public_web_client: PublicWebClient,
         crawl_policy: CrawlPolicy,
+        web_search_mapper: WebSearchMapper,
+        web_page_mapper: WebPageMapper,
     ) -> None:
         """
         :param app_settings: Settings the services are built with
@@ -56,6 +60,8 @@ class AppContext:
         :param search_providers: Every search provider, by name
         :param public_web_client: Client that downloads from public addresses only
         :param crawl_policy: The robots.txt rules and per-host turns of page fetching
+        :param web_search_mapper: Converts cached web searches
+        :param web_page_mapper: Converts cached web pages
         """
         self._app_settings = app_settings
         self._database = database
@@ -65,6 +71,8 @@ class AppContext:
         self._search_providers = search_providers
         self._public_web_client = public_web_client
         self._crawl_policy = crawl_policy
+        self._web_search_mapper = web_search_mapper
+        self._web_page_mapper = web_page_mapper
 
     @classmethod
     @asynccontextmanager
@@ -105,6 +113,8 @@ class AppContext:
                 search_providers,
                 public_web_client,
                 crawl_policy,
+                WebSearchMapper(),
+                WebPageMapper(),
             )
             logger.info("Shutting down {}", app_settings.app.name)
 
@@ -122,7 +132,12 @@ class AppContext:
 
         :return: A search service over every search provider
         """
-        return SearchService(self._app_settings.web, self._search_providers)
+        return SearchService(
+            self._app_settings.web,
+            self._search_providers,
+            self._database,
+            self._web_search_mapper,
+        )
 
     def build_page_service(self) -> PageService:
         """
@@ -135,6 +150,8 @@ class AppContext:
             self._public_web_client,
             self._crawl_policy,
             PageExtractor(),
+            self._database,
+            self._web_page_mapper,
         )
 
     @staticmethod

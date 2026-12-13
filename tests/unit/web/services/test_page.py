@@ -1,5 +1,5 @@
 from collections.abc import Callable, Iterator
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
@@ -10,18 +10,22 @@ from arena.exceptions.app_exception import AppException
 from arena.helper.http_client import HttpClient
 from arena.web.helper.page_extractor import PageExtractor
 from arena.web.helper.public_web_client import PublicWebClient
+from arena.web.mapper.web_page_mapper import WebPageMapper
 from arena.web.models.page import PageContentType
 from arena.web.services.crawl_policy import CRAWL_HOST_MIN_PAUSE_SECONDS, CrawlPolicy
 from arena.web.services.page import PageService
+from tests.unit.database.fake_database import build_database_mock
 from tests.unit.web.web_builders import (
     ARTICLE_SENTENCE,
     PUBLIC_ADDRESS,
     build_address_infos,
     build_html_page,
+    build_page,
 )
 
 GETADDRINFO_PATH = "arena.web.helper.public_web_client.socket.getaddrinfo"
 SLEEP_PATH = "arena.web.services.crawl_policy.asyncio.sleep"
+WEB_PAGE_REPOSITORY_PATH = "arena.web.services.page.WebPageRepository"
 SOURCE_URL = "https://news.test/nuclear"
 FACT_CHECK_URL = "https://www.politifact.com/factchecks/2024/claim/"
 
@@ -29,16 +33,22 @@ FACT_CHECK_URL = "https://www.politifact.com/factchecks/2024/claim/"
 def build_page_service(
     handler: Callable[[httpx.Request], httpx.Response],
     is_fact_check_blocklist_enabled: bool = False,
+    is_frozen: bool = False,
 ) -> PageService:
     http_client = HttpClient(
         HttpClientSettings(), transport=httpx.MockTransport(handler)
     )
     public_web_client = PublicWebClient(http_client)
     return PageService(
-        WebSettings(is_fact_check_blocklist_enabled=is_fact_check_blocklist_enabled),
+        WebSettings(
+            is_fact_check_blocklist_enabled=is_fact_check_blocklist_enabled,
+            is_frozen=is_frozen,
+        ),
         public_web_client,
         CrawlPolicy(public_web_client),
         PageExtractor(),
+        build_database_mock(),
+        WebPageMapper(),
     )
 
 
@@ -64,6 +74,13 @@ def build_site_answer(
 
 
 class TestPageService:
+    @pytest.fixture(autouse=True)
+    def web_page_repository_mock(self) -> Iterator[MagicMock]:
+        with patch(WEB_PAGE_REPOSITORY_PATH, autospec=True) as repository_class_mock:
+            web_page_repository_mock = repository_class_mock.return_value
+            web_page_repository_mock.find_by_source_url.return_value = None
+            yield web_page_repository_mock
+
     @pytest.fixture(autouse=True)
     def getaddrinfo_mock(self) -> Iterator[None]:
         with patch(GETADDRINFO_PATH, return_value=build_address_infos(PUBLIC_ADDRESS)):
@@ -189,3 +206,79 @@ class TestPageService:
             await build_page_service(answer).fetch_page(SOURCE_URL)
 
         assert error.value.error_code is error_code
+
+    @pytest.mark.asyncio
+    async def test_fetch_page_caches_the_page_with_the_address_it_was_read_from(
+        self, web_page_repository_mock: MagicMock
+    ) -> None:
+        answer, _ = build_site_answer(redirects={SOURCE_URL: "https://news.test/moved"})
+
+        page = await build_page_service(answer).fetch_page(SOURCE_URL)
+
+        (saved_page,) = web_page_repository_mock.save.await_args.args
+        assert saved_page.source_url == SOURCE_URL
+        assert saved_page.final_url == "https://news.test/moved"
+        assert saved_page.text == page.text
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("is_frozen", [False, True])
+    async def test_fetch_page_answers_from_the_web_cache_without_a_request(
+        self, web_page_repository_mock: MagicMock, is_frozen: bool
+    ) -> None:
+        cached_page = build_page(SOURCE_URL)
+        web_page_repository_mock.find_by_source_url.return_value = (
+            WebPageMapper().build_web_page(cached_page, final_url=SOURCE_URL)
+        )
+        answer, requested_urls = build_site_answer()
+
+        page = await build_page_service(answer, is_frozen=is_frozen).fetch_page(
+            SOURCE_URL
+        )
+
+        assert page == cached_page
+        assert requested_urls == []
+        web_page_repository_mock.save.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_fetch_page_refuses_a_cached_page_read_from_a_blocked_site(
+        self, web_page_repository_mock: MagicMock
+    ) -> None:
+        web_page_repository_mock.find_by_source_url.return_value = (
+            WebPageMapper().build_web_page(
+                build_page(SOURCE_URL), final_url=FACT_CHECK_URL
+            )
+        )
+        answer, _ = build_site_answer()
+
+        with pytest.raises(AppException) as error:
+            await build_page_service(
+                answer, is_fact_check_blocklist_enabled=True
+            ).fetch_page(SOURCE_URL)
+
+        assert error.value.error_code is AppErrorCode.PAGE_URL_NOT_ALLOWED
+        assert error.value.details == [{"url": FACT_CHECK_URL}]
+
+    @pytest.mark.asyncio
+    async def test_fetch_page_refuses_a_blocked_site_before_reading_the_cache(
+        self, web_page_repository_mock: MagicMock
+    ) -> None:
+        answer, _ = build_site_answer()
+
+        with pytest.raises(AppException) as error:
+            await build_page_service(
+                answer, is_fact_check_blocklist_enabled=True
+            ).fetch_page(FACT_CHECK_URL)
+
+        assert error.value.error_code is AppErrorCode.PAGE_URL_NOT_ALLOWED
+        web_page_repository_mock.find_by_source_url.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_fetch_page_raises_when_frozen_and_not_cached(self) -> None:
+        answer, requested_urls = build_site_answer()
+
+        with pytest.raises(AppException) as error:
+            await build_page_service(answer, is_frozen=True).fetch_page(SOURCE_URL)
+
+        assert error.value.error_code is AppErrorCode.WEB_CACHE_MISS_IN_FROZEN_MODE
+        assert error.value.details == [{"url": SOURCE_URL}]
+        assert requested_urls == []

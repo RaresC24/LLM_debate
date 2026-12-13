@@ -39,11 +39,14 @@ class TestAppSettings:
         with pytest.raises(ValidationError):
             AppSettings()
 
-    def test_asks_duckduckgo_and_shows_fact_check_sites_by_default(self) -> None:
+    def test_asks_duckduckgo_shows_fact_check_sites_and_goes_online_by_default(
+        self,
+    ) -> None:
         app_settings = AppSettings()
 
         assert app_settings.web.search_provider_names == [SearchProviderName.DUCKDUCKGO]
         assert app_settings.web.is_fact_check_blocklist_enabled is False
+        assert app_settings.web.is_frozen is False
 
     def test_reads_the_search_providers_as_a_json_list(
         self, monkeypatch: pytest.MonkeyPatch

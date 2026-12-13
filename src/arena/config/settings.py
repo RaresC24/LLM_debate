@@ -98,6 +98,11 @@ class WebSettings(BaseModel):
         description="Whether searches and page fetches leave out fact-check sites, "
         "so an evaluation on fact-checked claims can't read the answers",
     )
+    is_frozen: bool = Field(
+        default=False,
+        description="Whether searches and page fetches answer only from the web "
+        "cache, so an experiment repeats exactly; what the cache lacks fails",
+    )
 
 
 class AppSettings(BaseSettings):

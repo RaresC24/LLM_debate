@@ -75,6 +75,7 @@ priority. Groups nest with `__`.
 | `HTTP_CLIENT__TIMEOUT_SECONDS` | `30` | Default timeout of outbound requests |
 | `WEB__SEARCH_PROVIDER_NAMES` | `["duckduckgo"]` | Search providers asked when the caller names none, as a JSON list: `duckduckgo`, `wikipedia` |
 | `WEB__IS_FACT_CHECK_BLOCKLIST_ENABLED` | `false` | Leave fact-check sites out of searches and page fetches, for evaluations on fact-checked claims |
+| `WEB__IS_FROZEN` | `false` | Answer searches and page fetches only from the web cache in the database, so an experiment repeats exactly; what the cache lacks fails with 13005. A copy of the SQLite file keeps a run's cache |
 
 ## Errors
 
@@ -101,7 +102,8 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 12000 | `VECTOR_STORE_UNAVAILABLE` | Qdrant doesn't answer |
 | 12001 | `VECTOR_STORE_QUERY_FAILED` | a Qdrant operation failed |
 | 13000 | `SEARCH_PROVIDER_REQUEST_FAILED` | a search provider failed or answered in an unexpected shape, rate limits included |
-| 13001 | `PAGE_URL_NOT_ALLOWED` | a page address, or a redirect hop, isn't http(s), has a non-public address (loopback, private, link-local, cloud metadata) or is a fact-check site while the blocklist is on |
+| 13001 | `PAGE_URL_NOT_ALLOWED` | a page address, or a redirect hop, isn't http(s), has a non-public address (loopback, private, link-local, cloud metadata) or is, or a cached page was read from, a fact-check site while the blocklist is on |
 | 13002 | `PAGE_BLOCKED_BY_ROBOTS` | the site's robots.txt disallows the page |
 | 13003 | `PAGE_CONTENT_UNSUPPORTED` | the page is neither HTML nor PDF, or over 10 MB |
 | 13004 | `PAGE_TEXT_NOT_FOUND` | the page has no readable text, or the PDF can't be read |
+| 13005 | `WEB_CACHE_MISS_IN_FROZEN_MODE` | frozen mode is on and the web cache has no answer for the search or page |

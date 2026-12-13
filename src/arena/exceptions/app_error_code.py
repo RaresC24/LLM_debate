@@ -74,6 +74,10 @@ class AppErrorCode(Enum):
         13004,
         "No readable text was found on the page.",
     )
+    WEB_CACHE_MISS_IN_FROZEN_MODE = (
+        13005,
+        "Frozen mode is on and the web cache has no answer for this request.",
+    )
 
     def __init__(self, code: int, message: str) -> None:
         """
