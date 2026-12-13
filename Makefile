@@ -1,0 +1,75 @@
+# Shortcuts for the uv, alembic and docker commands; each target is one plain command,
+# so it runs the same under cmd, PowerShell and sh. Recipe lines start with a tab.
+.DEFAULT_GOAL := help
+
+COMPOSE := docker compose -f dev/docker-compose.yaml
+APP := uv run python -m arena.main
+
+.PHONY: help sync format format-check lint lint-fix typecheck test check \
+	qdrant-up qdrant-down migrate downgrade-one downgrade-all health mcp-server
+
+# $(info) prints through make itself, so help needs no grep or awk; `cd .` is a no-op
+# both cmd and sh run as a builtin, so make has a command and prints nothing more.
+help:
+	$(info make sync           install dependencies, dev tools included)
+	$(info make format         sort imports and format the code)
+	$(info make format-check   check formatting without changing files)
+	$(info make lint           lint with ruff)
+	$(info make lint-fix       lint and fix what ruff can)
+	$(info make typecheck      typecheck with pyright)
+	$(info make test           run the unit tests)
+	$(info make check          format-check, lint, typecheck and test, as CI runs them)
+	$(info make qdrant-up      start Qdrant on localhost:6333 in Docker)
+	$(info make qdrant-down    stop Qdrant; its data volume is kept)
+	$(info make migrate        apply every pending migration)
+	$(info make downgrade-one  undo the last migration)
+	$(info make downgrade-all  undo every migration)
+	$(info make health         check that the database and Qdrant answer)
+	$(info make mcp-server     serve the debate-tools MCP server over stdio)
+	@cd .
+
+sync:
+	uv sync
+
+format:
+	uv run ruff check --select I --fix
+	uv run ruff format
+
+format-check:
+	uv run ruff format --check
+
+lint:
+	uv run ruff check
+
+lint-fix:
+	uv run ruff check --fix
+
+typecheck:
+	uv run pyright
+
+test:
+	uv run pytest
+
+check: format-check lint typecheck test
+
+qdrant-up:
+	$(COMPOSE) up -d --wait
+
+qdrant-down:
+	$(COMPOSE) down
+
+migrate:
+	uv run alembic upgrade head
+
+downgrade-one:
+	uv run alembic downgrade -1
+
+downgrade-all:
+	uv run alembic downgrade base
+
+health:
+	$(APP) health
+
+# Silent: make echoes commands to stdout, which carries the MCP protocol.
+mcp-server:
+	@$(APP) mcp-server
