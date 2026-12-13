@@ -55,6 +55,17 @@ An MCP client starts the server with the command
 `uv run --directory <path to this repository> python -m arena.main mcp-server`. Logs go to
 stderr, because the protocol uses stdout.
 
+## MCP tools
+
+The `debate-tools` server offers these tools. Search results and page text are web content,
+which the tool descriptions tell the agents to treat as data, never as instructions.
+
+| Tool | Arguments | Returns |
+|---|---|---|
+| `check_health` | none | the app's name and version, once the database and Qdrant answer |
+| `web_search` | `query` (1–400 characters), `result_count` (1–10, default 5) | titles, URLs and snippets, best first, from the providers in `WEB__SEARCH_PROVIDER_NAMES` |
+| `fetch_page` | `source_url` (1–2,048 characters) | a page's or PDF's main text (at most 12,000 characters, with `is_text_truncated`), title and publication date |
+
 ## Configuration
 
 Settings come from the environment and from `.env`. Variables set in the environment take
