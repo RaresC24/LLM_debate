@@ -12,11 +12,12 @@ from arena.app_context import AppContext
 from arena.config.logging import get_logger
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
-from arena.mcp import health
+from arena.mcp import claims, evidence, health, web
 
 logger = get_logger(__name__)
 
 MCP_SERVER_NAME = "debate-tools"
+MCP_HTTP_PATH = "/mcp"
 
 
 class DebateToolsServer:
@@ -35,7 +36,16 @@ class DebateToolsServer:
         self._mcp_server: MCPServer[AppContext] = MCPServer(
             MCP_SERVER_NAME, lifespan=self._open_lifespan
         )
-        self._add_tool(health.check_health)
+        for tool_handler in (
+            health.check_health,
+            evidence.retrieve_evidence,
+            evidence.factcheck_lookup,
+            web.web_search,
+            web.fetch_page,
+            web.ingest,
+            claims.extract_claims,
+        ):
+            self._add_tool(tool_handler)
 
     @property
     def mcp_server(self) -> MCPServer[AppContext]:
@@ -49,6 +59,20 @@ class DebateToolsServer:
         Stdout carries the protocol, which is why the app logs to stderr.
         """
         await self._mcp_server.run_stdio_async()
+
+    async def serve_http(self, host: str, port: int) -> None:
+        """
+        Serve the tools over streamable HTTP at `/mcp` until the process is stopped.
+
+        Several clients, e.g. the debaters, the verifier and the judge, can connect
+        at once.
+
+        :param host: Interface to listen on; 127.0.0.1 keeps the server local
+        :param port: TCP port to listen on
+        """
+        await self._mcp_server.run_streamable_http_async(
+            host=host, port=port, streamable_http_path=MCP_HTTP_PATH
+        )
 
     @asynccontextmanager
     async def _open_lifespan(

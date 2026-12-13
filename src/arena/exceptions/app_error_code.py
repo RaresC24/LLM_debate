@@ -53,6 +53,12 @@ class AppErrorCode(Enum):
         "A vector store operation failed.",
     )
 
+    # 13000 debate tools
+    PAGE_NOT_FOUND = (
+        13000,
+        "The page can't be found or read.",
+    )
+
     def __init__(self, code: int, message: str) -> None:
         """
         :param code: Stable number logs and results refer to

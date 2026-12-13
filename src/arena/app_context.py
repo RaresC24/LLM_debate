@@ -7,6 +7,8 @@ from arena.config.settings import AppSettings
 from arena.database.database import Database
 from arena.helper.http_client import HttpClient
 from arena.helper.llm_client import LlmClient
+from arena.services.debate_tools import DebateToolBackends
+from arena.services.fake_debate_tools import build_fake_debate_tool_backends
 from arena.services.health import HealthService
 from arena.vector_store.vector_store import VectorStore
 
@@ -30,6 +32,7 @@ class AppContext:
         vector_store: VectorStore,
         http_client: HttpClient,
         llm_client: LlmClient,
+        debate_tool_backends: DebateToolBackends,
     ) -> None:
         """
         :param app_settings: Settings the services are built with
@@ -37,12 +40,14 @@ class AppContext:
         :param vector_store: The Qdrant connection
         :param http_client: The one outbound HTTP client
         :param llm_client: The one model client
+        :param debate_tool_backends: The code behind each debate tool
         """
         self._app_settings = app_settings
         self._database = database
         self._vector_store = vector_store
         self._http_client = http_client
         self._llm_client = llm_client
+        self._debate_tool_backends = debate_tool_backends
 
     @classmethod
     @asynccontextmanager
@@ -65,14 +70,28 @@ class AppContext:
             http_client = HttpClient(app_settings.http_client)
             exit_stack.push_async_callback(http_client.close)
             llm_client = LlmClient(app_settings.llm, http_client)
+            # Fakes until the real search, RAG and claim extraction are merged.
+            debate_tool_backends = build_fake_debate_tool_backends()
             logger.info(
                 "Started {} {} in {} environment",
                 app_settings.app.name,
                 app_settings.app.version,
                 app_settings.environment.value,
             )
-            yield cls(app_settings, database, vector_store, http_client, llm_client)
+            yield cls(
+                app_settings,
+                database,
+                vector_store,
+                http_client,
+                llm_client,
+                debate_tool_backends,
+            )
             logger.info("Shutting down {}", app_settings.app.name)
+
+    @property
+    def debate_tool_backends(self) -> DebateToolBackends:
+        """The code behind each debate tool, for the MCP tool handlers."""
+        return self._debate_tool_backends
 
     def build_health_service(self) -> HealthService:
         """

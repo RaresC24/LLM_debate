@@ -7,6 +7,7 @@ import pytest
 
 from arena.app_context import AppContext
 from arena.config.settings import AppSettings
+from arena.services.debate_tools import DebateToolBackends
 from arena.services.health import HealthService
 
 APP_CONTEXT_MODULE = "arena.app_context"
@@ -63,3 +64,10 @@ class TestAppContext:
     ) -> None:
         async with AppContext.open(AppSettings()) as app_context:
             assert isinstance(app_context.build_health_service(), HealthService)
+
+    @pytest.mark.asyncio
+    async def test_open_builds_the_debate_tool_backends(
+        self, class_mocks: dict[str, MagicMock]
+    ) -> None:
+        async with AppContext.open(AppSettings()) as app_context:
+            assert isinstance(app_context.debate_tool_backends, DebateToolBackends)

@@ -46,6 +46,7 @@ in PowerShell or bash.
 | `make downgrade-one` / `make downgrade-all` | `uv run alembic downgrade -1` / `... base` | undo the last migration or every one |
 | `make health` | `uv run python -m arena.main health` | check that the database and Qdrant answer |
 | `make mcp-server` | `uv run python -m arena.main mcp-server` | serve the `debate-tools` MCP server over stdio |
+| `make mcp-server-http` | `uv run python -m arena.main mcp-server --transport http` | serve it over HTTP at `http://127.0.0.1:8000/mcp`; `--host` and `--port` change where |
 
 `uv run python -m arena.main --help` lists the app's own commands.
 
@@ -53,7 +54,26 @@ Before pushing, run `make format`, then `make check`. CI runs the same checks.
 
 An MCP client starts the server with the command
 `uv run --directory <path to this repository> python -m arena.main mcp-server`. Logs go to
-stderr, because the protocol uses stdout.
+stderr, because the protocol uses stdout. To let several clients share one server (the
+debaters, the verifier and the judge), run `make mcp-server-http` and connect them to
+`http://127.0.0.1:8000/mcp`.
+
+## Debate tools
+
+The agents reach evidence, the web and the claim extractor only through these tools.
+Until the real search, RAG and claim extraction are merged, each one is backed by a
+deterministic fake in `src/arena/services/fake_debate_tools.py`, over a few test pages on
+`example.org`. The interfaces they implement are in `src/arena/services/debate_tools.py`.
+
+| Tool | What it does | Real version from |
+|---|---|---|
+| `check_health` | check that the database and Qdrant answer | — |
+| `retrieve_evidence` | search the local evidence of a motion | P2 |
+| `factcheck_lookup` | find published fact checks of close claims | P2 |
+| `web_search` | search the web | P1 |
+| `fetch_page` | read the main text of a page | P1 |
+| `ingest` | add a page to a motion's local evidence | P2 |
+| `extract_claims` | split a debate turn into at most 4 checkable claims | P4 |
 
 ## Configuration
 
@@ -85,6 +105,7 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 10000 | generic: internal errors, external requests, model output |
 | 11000 | database |
 | 12000 | vector store |
+| 13000 | debate tools |
 
 | Code | Name | When |
 |---|---|---|
@@ -97,3 +118,4 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 11001 | `DATABASE_QUERY_FAILED` | a database operation failed |
 | 12000 | `VECTOR_STORE_UNAVAILABLE` | Qdrant doesn't answer |
 | 12001 | `VECTOR_STORE_QUERY_FAILED` | a Qdrant operation failed |
+| 13000 | `PAGE_NOT_FOUND` | a page can't be fetched or read |
