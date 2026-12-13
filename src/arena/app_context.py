@@ -9,6 +9,8 @@ from arena.helper.http_client import HttpClient
 from arena.helper.llm_client import LlmClient
 from arena.services.health import HealthService
 from arena.vector_store.vector_store import VectorStore
+from arena.web.helper.page_extractor import PageExtractor
+from arena.web.helper.public_web_client import PublicWebClient
 from arena.web.models.search import SearchProviderName
 from arena.web.search_providers.duckduckgo_search_provider import (
     DuckDuckGoSearchProvider,
@@ -17,6 +19,8 @@ from arena.web.search_providers.search_provider import SearchProvider
 from arena.web.search_providers.wikipedia_search_provider import (
     WikipediaSearchProvider,
 )
+from arena.web.services.crawl_policy import CrawlPolicy
+from arena.web.services.page import PageService
 from arena.web.services.search import SearchService
 
 logger = get_logger(__name__)
@@ -40,6 +44,8 @@ class AppContext:
         http_client: HttpClient,
         llm_client: LlmClient,
         search_providers: Mapping[SearchProviderName, SearchProvider],
+        public_web_client: PublicWebClient,
+        crawl_policy: CrawlPolicy,
     ) -> None:
         """
         :param app_settings: Settings the services are built with
@@ -48,6 +54,8 @@ class AppContext:
         :param http_client: The one outbound HTTP client
         :param llm_client: The one model client
         :param search_providers: Every search provider, by name
+        :param public_web_client: Client that downloads from public addresses only
+        :param crawl_policy: The robots.txt rules and per-host turns of page fetching
         """
         self._app_settings = app_settings
         self._database = database
@@ -55,6 +63,8 @@ class AppContext:
         self._http_client = http_client
         self._llm_client = llm_client
         self._search_providers = search_providers
+        self._public_web_client = public_web_client
+        self._crawl_policy = crawl_policy
 
     @classmethod
     @asynccontextmanager
@@ -78,6 +88,8 @@ class AppContext:
             exit_stack.push_async_callback(http_client.close)
             llm_client = LlmClient(app_settings.llm, http_client)
             search_providers = cls._build_search_providers(http_client)
+            public_web_client = PublicWebClient(http_client)
+            crawl_policy = CrawlPolicy(public_web_client)
             logger.info(
                 "Started {} {} in {} environment",
                 app_settings.app.name,
@@ -91,6 +103,8 @@ class AppContext:
                 http_client,
                 llm_client,
                 search_providers,
+                public_web_client,
+                crawl_policy,
             )
             logger.info("Shutting down {}", app_settings.app.name)
 
@@ -109,6 +123,19 @@ class AppContext:
         :return: A search service over every search provider
         """
         return SearchService(self._app_settings.web, self._search_providers)
+
+    def build_page_service(self) -> PageService:
+        """
+        Build the service that fetches web pages.
+
+        :return: A page service sharing the app's robots.txt rules and host turns
+        """
+        return PageService(
+            self._app_settings.web,
+            self._public_web_client,
+            self._crawl_policy,
+            PageExtractor(),
+        )
 
     @staticmethod
     def _build_search_providers(

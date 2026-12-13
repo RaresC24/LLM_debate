@@ -9,6 +9,7 @@ from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
 from arena.helper.http_client import HttpClient
 from arena.models.http import HttpMethod
+from arena.web.constants.web_constants import WEB_USER_AGENT
 from arena.web.models.search import SearchProviderName, SearchResultModel
 from arena.web.models.wikipedia import (
     WikipediaSearchHitModel,
@@ -27,8 +28,6 @@ WIKIPEDIA_SEARCH_QUERY_PARAMS = {
     "format": "json",
     "formatversion": 2,
 }
-# Wikimedia refuses requests without a descriptive User-Agent.
-WIKIPEDIA_USER_AGENT = "debate-arena (university research project)"
 WIKIPEDIA_SNIPPET_TAG_PATTERN = re.compile(r"<[^>]+>")
 
 
@@ -60,7 +59,7 @@ class WikipediaSearchProvider(SearchProvider):
             http_response = await self._http_client.send_request(
                 HttpMethod.GET,
                 WIKIPEDIA_API_URL,
-                headers={"User-Agent": WIKIPEDIA_USER_AGENT},
+                headers={"User-Agent": WEB_USER_AGENT},
                 query_params={
                     **WIKIPEDIA_SEARCH_QUERY_PARAMS,
                     "srsearch": query,

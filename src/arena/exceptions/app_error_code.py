@@ -58,6 +58,22 @@ class AppErrorCode(Enum):
         13000,
         "The search provider couldn't complete the search.",
     )
+    PAGE_URL_NOT_ALLOWED = (
+        13001,
+        "The page's address may not be fetched.",
+    )
+    PAGE_BLOCKED_BY_ROBOTS = (
+        13002,
+        "The site's robots.txt doesn't allow fetching this page.",
+    )
+    PAGE_CONTENT_UNSUPPORTED = (
+        13003,
+        "The page is neither HTML nor PDF, or is too large.",
+    )
+    PAGE_TEXT_NOT_FOUND = (
+        13004,
+        "No readable text was found on the page.",
+    )
 
     def __init__(self, code: int, message: str) -> None:
         """

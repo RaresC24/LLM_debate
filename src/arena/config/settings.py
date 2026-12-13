@@ -95,8 +95,8 @@ class WebSettings(BaseModel):
     )
     is_fact_check_blocklist_enabled: bool = Field(
         default=False,
-        description="Whether searches hide fact-check sites, so an evaluation on "
-        "fact-checked claims can't read the answers",
+        description="Whether searches and page fetches leave out fact-check sites, "
+        "so an evaluation on fact-checked claims can't read the answers",
     )
 
 

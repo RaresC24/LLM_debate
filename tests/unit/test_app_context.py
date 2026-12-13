@@ -8,6 +8,7 @@ import pytest
 from arena.app_context import AppContext
 from arena.config.settings import AppSettings
 from arena.services.health import HealthService
+from arena.web.services.page import PageService
 from arena.web.services.search import SearchService
 
 APP_CONTEXT_MODULE = "arena.app_context"
@@ -71,3 +72,10 @@ class TestAppContext:
     ) -> None:
         async with AppContext.open(AppSettings()) as app_context:
             assert isinstance(app_context.build_search_service(), SearchService)
+
+    @pytest.mark.asyncio
+    async def test_build_page_service_returns_a_page_service(
+        self, class_mocks: dict[str, MagicMock]
+    ) -> None:
+        async with AppContext.open(AppSettings()) as app_context:
+            assert isinstance(app_context.build_page_service(), PageService)
