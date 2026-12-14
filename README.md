@@ -46,6 +46,7 @@ in PowerShell or bash.
 | `make downgrade-one` / `make downgrade-all` | `uv run alembic downgrade -1` / `... base` | undo the last migration or every one |
 | `make health` | `uv run python -m arena.main health` | check that the database and Qdrant answer |
 | `make mcp-server` | `uv run python -m arena.main mcp-server` | serve the `debate-tools` MCP server over stdio |
+| | `uv run python -m arena.rag --help` | ingest, search, and evaluate evidence in Qdrant |
 
 `uv run python -m arena.main --help` lists the app's own commands.
 
@@ -54,6 +55,9 @@ Before pushing, run `make format`, then `make check`. CI runs the same checks.
 An MCP client starts the server with the command
 `uv run --directory <path to this repository> python -m arena.main mcp-server`. Logs go to
 stderr, because the protocol uses stdout.
+
+The [Part 2 RAG guide](docs/rag.md) covers model setup, ingestion, retrieval,
+and G2 evaluation.
 
 ## Configuration
 
@@ -85,6 +89,7 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 10000 | generic: internal errors, external requests, model output |
 | 11000 | database |
 | 12000 | vector store |
+| 15000 | RAG |
 
 | Code | Name | When |
 |---|---|---|
@@ -97,3 +102,5 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 11001 | `DATABASE_QUERY_FAILED` | a database operation failed |
 | 12000 | `VECTOR_STORE_UNAVAILABLE` | Qdrant doesn't answer |
 | 12001 | `VECTOR_STORE_QUERY_FAILED` | a Qdrant operation failed |
+| 15000 | `RAG_INVALID_INPUT` | a document, query, or index profile could not be used |
+| 15001 | `RAG_MODEL_UNAVAILABLE` | a local embedding or reranking dependency is missing |
