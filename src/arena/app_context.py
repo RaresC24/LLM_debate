@@ -7,10 +7,18 @@ from arena.config.settings import AppSettings
 from arena.database.database import Database
 from arena.helper.http_client import HttpClient
 from arena.helper.llm_client import LlmClient
+from arena.models.guardrail import GuardrailBackend
 from arena.services.access_policy import AccessPolicy
 from arena.services.audit_log import AuditLogService
 from arena.services.debate_tools import DebateToolBackends
 from arena.services.fake_debate_tools import build_fake_debate_tool_backends
+from arena.services.guardrail import (
+    DetoxifyToxicityClassifier,
+    FakeToxicityClassifier,
+    GuardModelToxicityClassifier,
+    GuardrailService,
+    ToxicityClassifier,
+)
 from arena.services.health import HealthService
 from arena.services.ledger import LedgerService
 from arena.services.write_token import WriteTokenService
@@ -37,6 +45,7 @@ class AppContext:
         http_client: HttpClient,
         llm_client: LlmClient,
         debate_tool_backends: DebateToolBackends,
+        toxicity_classifier: ToxicityClassifier,
     ) -> None:
         """
         :param app_settings: Settings the services are built with
@@ -45,6 +54,7 @@ class AppContext:
         :param http_client: The one outbound HTTP client
         :param llm_client: The one model client
         :param debate_tool_backends: The code behind each debate tool
+        :param toxicity_classifier: The guardrail's classifier, kept for its model
         """
         self._app_settings = app_settings
         self._database = database
@@ -52,6 +62,7 @@ class AppContext:
         self._http_client = http_client
         self._llm_client = llm_client
         self._debate_tool_backends = debate_tool_backends
+        self._toxicity_classifier = toxicity_classifier
 
     @classmethod
     @asynccontextmanager
@@ -89,6 +100,7 @@ class AppContext:
                 http_client,
                 llm_client,
                 debate_tool_backends,
+                cls._build_toxicity_classifier(app_settings, llm_client),
             )
             logger.info("Shutting down {}", app_settings.app.name)
 
@@ -139,3 +151,29 @@ class AppContext:
         :return: An audit log service over this context's database
         """
         return AuditLogService(self._database)
+
+    def build_guardrail_service(self) -> GuardrailService:
+        """
+        Build the service that checks each turn for toxicity.
+
+        :return: A guardrail service over the configured classifier
+        """
+        return GuardrailService(
+            self._toxicity_classifier,
+            self._app_settings.guardrail.backend,
+            self._app_settings.guardrail.conduct_penalty_points,
+        )
+
+    @staticmethod
+    def _build_toxicity_classifier(
+        app_settings: AppSettings, llm_client: LlmClient
+    ) -> ToxicityClassifier:
+        """Build the configured classifier; Detoxify loads its model on first use."""
+        guardrail_settings = app_settings.guardrail
+        if guardrail_settings.backend is GuardrailBackend.DETOXIFY:
+            return DetoxifyToxicityClassifier(guardrail_settings.detoxify_threshold)
+        if guardrail_settings.backend is GuardrailBackend.GUARD_MODEL:
+            return GuardModelToxicityClassifier(
+                llm_client, guardrail_settings.guard_model
+            )
+        return FakeToxicityClassifier()

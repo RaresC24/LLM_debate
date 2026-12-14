@@ -6,7 +6,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from arena.app_context import AppContext
-from arena.config.settings import AppSettings
+from arena.config.settings import AppSettings, GuardrailSettings
+from arena.models.guardrail import GuardrailBackend
 from arena.services.access_policy import AccessPolicy
 from arena.services.audit_log import AuditLogService
 from arena.services.debate_tools import DebateToolBackends
@@ -93,3 +94,26 @@ class TestAppContext:
                 app_context.build_write_token_service(), WriteTokenService
             )
             assert isinstance(app_context.build_audit_log_service(), AuditLogService)
+
+    @pytest.mark.parametrize(
+        ("backend", "classifier_class_name"),
+        [
+            (GuardrailBackend.FAKE, "FakeToxicityClassifier"),
+            (GuardrailBackend.DETOXIFY, "DetoxifyToxicityClassifier"),
+            (GuardrailBackend.GUARD_MODEL, "GuardModelToxicityClassifier"),
+        ],
+    )
+    @pytest.mark.asyncio
+    async def test_build_guardrail_service_uses_the_configured_classifier(
+        self,
+        class_mocks: dict[str, MagicMock],
+        backend: GuardrailBackend,
+        classifier_class_name: str,
+    ) -> None:
+        app_settings = AppSettings(guardrail=GuardrailSettings(backend=backend))
+
+        async with AppContext.open(app_settings) as app_context:
+            guardrail_service = app_context.build_guardrail_service()
+
+        classifier = guardrail_service._toxicity_classifier
+        assert type(classifier).__name__ == classifier_class_name

@@ -99,6 +99,12 @@ class AppErrorCode(Enum):
         "This role may not read this resource.",
     )
 
+    # 16000 guardrail
+    GUARDRAIL_UNAVAILABLE = (
+        16000,
+        "The toxicity guardrail can't run.",
+    )
+
     def __init__(self, code: int, message: str) -> None:
         """
         :param code: Stable number logs and results refer to

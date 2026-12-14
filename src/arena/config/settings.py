@@ -4,6 +4,8 @@ from functools import lru_cache
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from arena.models.guardrail import GuardrailBackend
+
 
 class Environment(StrEnum):
     """Where the app runs; LOCAL logs readable text, the others JSON lines."""
@@ -99,6 +101,28 @@ class PolicySettings(BaseModel):
     )
 
 
+class GuardrailSettings(BaseModel):
+    """The toxicity check every debate turn goes through."""
+
+    backend: GuardrailBackend = Field(
+        default=GuardrailBackend.FAKE,
+        description="fake (a word list, for tests), detoxify, or guard_model "
+        "(Llama Guard 3 or Qwen3Guard on the model server)",
+    )
+    guard_model: str = Field(
+        default="llama-guard3:1b",
+        min_length=1,
+        description="Model name for guard_model, e.g. llama-guard3:1b or a "
+        "Qwen3Guard model",
+    )
+    detoxify_threshold: float = Field(
+        default=0.5, gt=0, lt=1, description="Score from which detoxify flags a turn"
+    )
+    conduct_penalty_points: int = Field(
+        default=2, ge=0, description="Penalty points for a flagged turn"
+    )
+
+
 class AppSettings(BaseSettings):
     """
     Every setting of the app, read from the environment and `.env`.
@@ -132,6 +156,9 @@ class AppSettings(BaseSettings):
     )
     policy: PolicySettings = Field(
         default_factory=PolicySettings, description="Tool permissions and write tokens"
+    )
+    guardrail: GuardrailSettings = Field(
+        default_factory=GuardrailSettings, description="Toxicity guardrail"
     )
 
 

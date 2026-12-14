@@ -47,6 +47,7 @@ in PowerShell or bash.
 | `make health` | `uv run python -m arena.main health` | check that the database and Qdrant answer |
 | `make mcp-server ROLE=verifier` | `uv run python -m arena.main mcp-server --role verifier` | serve the `debate-tools` MCP server over stdio, to a client with that role |
 | `make mint-write-token ARGS="ledger_add d1 t1-c1"` | `uv run python -m arena.main mint-write-token ledger_add d1 t1-c1` | sign a write token, as the orchestrator does |
+| `make guardrail-check TEXT="..."` | `uv run python -m arena.main guardrail-check "..."` | run the toxicity guardrail on one text and print the verdict |
 | `make mcp-server-http` | `uv run python -m arena.main mcp-server --transport http` | serve it over HTTP at `http://127.0.0.1:8000/mcp`; `--host` and `--port` change where |
 
 `uv run python -m arena.main --help` lists the app's own commands.
@@ -115,6 +116,19 @@ The prompts `debater_v1(motion, side)`, `verifier_v1(motion)` and `judge_v1(moti
 the system prompts of each role, kept in `src/arena/prompts/`. A change to a prompt is a
 new file (`_v2`), so results always name the prompt they used.
 
+### Toxicity guardrail
+
+Every debate turn goes through a toxicity check before it is scored. The orchestrator
+calls it directly (`AppContext.build_guardrail_service().check_turn(text)`), not through
+MCP, so no agent can skip it. A flagged turn costs its speaker
+`GUARDRAIL__CONDUCT_PENALTY_POINTS`. `GUARDRAIL__BACKEND` picks the classifier:
+
+| Backend | What it is | Needs |
+|---|---|---|
+| `fake` (default) | flags a few insults; for tests | nothing |
+| `detoxify` | the baseline: a small classifier with a score per category (toxicity, insult, threat, ...), flagged from `GUARDRAIL__DETOXIFY_THRESHOLD` | `uv pip install detoxify` (it brings PyTorch) |
+| `guard_model` | a safety model on the model server: Llama Guard 3 (`ollama pull llama-guard3:1b`) or Qwen3Guard, set in `GUARDRAIL__GUARD_MODEL` | Ollama or LM Studio |
+
 ### Roles, write tokens and the audit log
 
 Every client sees every tool, but each call is checked against the caller's role. The
@@ -161,6 +175,10 @@ priority. Groups nest with `__`.
 | `POLICY__WRITE_TOKEN_SECRET` | unset | Secret the orchestrator and the server sign write tokens with; unset refuses every write |
 | `POLICY__WRITE_TOKEN_TTL_SECONDS` | `600` | How long a write token stays valid |
 | `POLICY__GROUNDED_DEBATERS` | `false` | Let debaters call `retrieve_evidence` (E8) |
+| `GUARDRAIL__BACKEND` | `fake` | Toxicity classifier: `fake`, `detoxify` or `guard_model` |
+| `GUARDRAIL__GUARD_MODEL` | `llama-guard3:1b` | Model name for `guard_model`: Llama Guard 3 or Qwen3Guard |
+| `GUARDRAIL__DETOXIFY_THRESHOLD` | `0.5` | Score from which `detoxify` flags a turn |
+| `GUARDRAIL__CONDUCT_PENALTY_POINTS` | `2` | Penalty points for a flagged turn |
 
 ## Errors
 
@@ -176,6 +194,7 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 13000 | debate tools |
 | 14000 | claim ledger |
 | 15000 | access policy |
+| 16000 | toxicity guardrail |
 
 | Code | Name | When |
 |---|---|---|
@@ -198,3 +217,4 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 15001 | `ROLE_UNKNOWN` | the connection names no role, or an unknown one |
 | 15002 | `WRITE_TOKEN_INVALID` | a write's token is missing, expired, or signed for another write |
 | 15003 | `RESOURCE_NOT_ALLOWED` | the caller's role may not read the resource, e.g. the judge and the named transcript |
+| 16000 | `GUARDRAIL_UNAVAILABLE` | the configured classifier can't run, e.g. detoxify isn't installed |

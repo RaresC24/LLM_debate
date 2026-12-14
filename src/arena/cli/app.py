@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from arena.app_context import AppContext
 from arena.cli.command import Command
+from arena.cli.guardrail_check import GuardrailCheckCommand
 from arena.cli.health import HealthCommand
 from arena.cli.mcp_server import McpServerCommand
 from arena.cli.mint_write_token import MintWriteTokenCommand
@@ -88,7 +89,12 @@ class CommandLineApp:
     @staticmethod
     def _list_commands() -> list[Command]:
         """List every command of the app; a feature adds its commands here."""
-        return [HealthCommand(), McpServerCommand(), MintWriteTokenCommand()]
+        return [
+            HealthCommand(),
+            McpServerCommand(),
+            MintWriteTokenCommand(),
+            GuardrailCheckCommand(),
+        ]
 
     @staticmethod
     def _build_argument_parser(commands: Sequence[Command]) -> ArgumentParser:
