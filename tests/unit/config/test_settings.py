@@ -69,3 +69,34 @@ class TestAppSettings:
 
         with pytest.raises(ValidationError):
             AppSettings()
+
+    def test_reads_the_search_provider_keys_by_provider_name(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("WEB__SEARCH_PROVIDERS__TAVILY__API_KEY", "fake-tavily-key")
+        monkeypatch.setenv("WEB__SEARCH_PROVIDER_NAMES", '["tavily", "duckduckgo"]')
+
+        app_settings = AppSettings()
+
+        search_providers = app_settings.web.search_providers
+        assert list(search_providers) == [SearchProviderName.TAVILY]
+        assert (
+            search_providers[SearchProviderName.TAVILY].api_key.get_secret_value()
+            == "fake-tavily-key"
+        )
+
+    @pytest.mark.parametrize(
+        ("variable_name", "value"),
+        [
+            ("WEB__SEARCH_PROVIDERS__DUCKDUCKGO__API_KEY", "fake-key"),
+            ("WEB__SEARCH_PROVIDERS__BRAVE__API_KEY", ""),
+            ("WEB__SEARCH_PROVIDER_NAMES", '["exa"]'),
+        ],
+    )
+    def test_fails_on_a_key_for_a_free_provider_or_a_default_provider_without_one(
+        self, monkeypatch: pytest.MonkeyPatch, variable_name: str, value: str
+    ) -> None:
+        monkeypatch.setenv(variable_name, value)
+
+        with pytest.raises(ValidationError):
+            AppSettings()

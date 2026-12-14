@@ -1,7 +1,8 @@
 from enum import StrEnum
 from functools import lru_cache
+from typing import Self
 
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from arena.web.models.search import SearchProviderName
@@ -90,6 +91,14 @@ class HttpClientSettings(BaseModel):
     )
 
 
+class SearchProviderSettings(BaseModel):
+    """Credentials of one search provider that needs them."""
+
+    api_key: SecretStr = Field(
+        min_length=1, description="API key the provider's MCP server is called with"
+    )
+
+
 class WebSettings(BaseModel):
     """Web research: which search providers answer, and what they may return."""
 
@@ -98,6 +107,12 @@ class WebSettings(BaseModel):
         min_length=1,
         description="Search providers asked when the caller names none, in order, "
         'as a JSON list, e.g. ["duckduckgo", "wikipedia"]',
+    )
+    search_providers: dict[SearchProviderName, SearchProviderSettings] = Field(
+        default_factory=dict,
+        description="Credentials of the providers that need an API key (tavily, exa, "
+        "brave), e.g. WEB__SEARCH_PROVIDERS__TAVILY__API_KEY; a provider without "
+        "one can't be asked",
     )
     is_fact_check_blocklist_enabled: bool = Field(
         default=False,
@@ -109,6 +124,28 @@ class WebSettings(BaseModel):
         description="Whether searches and page fetches answer only from the web "
         "cache, so an experiment repeats exactly; what the cache lacks fails",
     )
+
+    @model_validator(mode="after")
+    def validate_search_provider_api_keys(self) -> Self:
+        """
+        Fail startup on a key for a provider that takes none, or a default provider
+        that needs a key without one.
+
+        :return: The settings, unchanged
+        """
+        for provider_name in self.search_providers:
+            if not provider_name.is_api_key_required:
+                raise ValueError(f"the {provider_name} search provider takes no key")
+        for provider_name in self.search_provider_names:
+            if (
+                provider_name.is_api_key_required
+                and provider_name not in self.search_providers
+            ):
+                raise ValueError(
+                    f"WEB__SEARCH_PROVIDERS__{provider_name.upper()}__API_KEY is "
+                    "missing for a default search provider"
+                )
+        return self
 
 
 class AppSettings(BaseSettings):

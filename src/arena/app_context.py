@@ -3,7 +3,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Self
 
 from arena.config.logging import get_logger
-from arena.config.settings import AppSettings
+from arena.config.settings import AppSettings, WebSettings
 from arena.database.database import Database
 from arena.helper.http_client import HttpClient
 from arena.helper.llm_client import LlmClient
@@ -15,10 +15,14 @@ from arena.web.helper.research_file_writer import ResearchFileWriter
 from arena.web.mapper.web_page_mapper import WebPageMapper
 from arena.web.mapper.web_search_mapper import WebSearchMapper
 from arena.web.models.search import SearchProviderName
+from arena.web.search_providers.brave_search_provider import BraveSearchProvider
 from arena.web.search_providers.duckduckgo_search_provider import (
     DuckDuckGoSearchProvider,
 )
+from arena.web.search_providers.exa_search_provider import ExaSearchProvider
+from arena.web.search_providers.mcp_search_provider import McpSearchProvider
 from arena.web.search_providers.search_provider import SearchProvider
+from arena.web.search_providers.tavily_search_provider import TavilySearchProvider
 from arena.web.search_providers.wikipedia_search_provider import (
     WikipediaSearchProvider,
 )
@@ -97,7 +101,9 @@ class AppContext:
             http_client = HttpClient(app_settings.http_client)
             exit_stack.push_async_callback(http_client.close)
             llm_client = LlmClient(app_settings.llm, http_client)
-            search_providers = cls._build_search_providers(http_client)
+            search_providers = cls._build_search_providers(
+                http_client, app_settings.web
+            )
             public_web_client = PublicWebClient(http_client)
             crawl_policy = CrawlPolicy(public_web_client)
             logger.info(
@@ -172,10 +178,23 @@ class AppContext:
 
     @staticmethod
     def _build_search_providers(
-        http_client: HttpClient,
+        http_client: HttpClient, web_settings: WebSettings
     ) -> dict[SearchProviderName, SearchProvider]:
-        """Build one provider per search engine the app knows."""
-        return {
+        """
+        Build one provider per search engine the app can ask: the free ones, and
+        each one that needs an API key and has one in the settings.
+        """
+        mcp_search_provider_types: dict[SearchProviderName, type[McpSearchProvider]] = {
+            SearchProviderName.TAVILY: TavilySearchProvider,
+            SearchProviderName.EXA: ExaSearchProvider,
+            SearchProviderName.BRAVE: BraveSearchProvider,
+        }
+        search_providers: dict[SearchProviderName, SearchProvider] = {
             SearchProviderName.DUCKDUCKGO: DuckDuckGoSearchProvider(),
             SearchProviderName.WIKIPEDIA: WikipediaSearchProvider(http_client),
         }
+        for provider_name, provider_settings in web_settings.search_providers.items():
+            search_providers[provider_name] = mcp_search_provider_types[provider_name](
+                provider_settings.api_key
+            )
+        return search_providers

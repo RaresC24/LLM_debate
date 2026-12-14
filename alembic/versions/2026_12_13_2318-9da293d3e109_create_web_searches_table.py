@@ -24,7 +24,11 @@ def upgrade() -> None:
             web_search_id CHAR(32) NOT NULL PRIMARY KEY,
             provider_name TEXT NOT NULL
                 CONSTRAINT ck_web_searches_provider_name
-                CHECK (provider_name IN ('duckduckgo', 'wikipedia')),
+                CHECK (
+                    provider_name IN (
+                        'duckduckgo', 'wikipedia', 'tavily', 'exa', 'brave'
+                    )
+                ),
             query TEXT NOT NULL,
             result_count INTEGER NOT NULL,
             search_results JSON NOT NULL,

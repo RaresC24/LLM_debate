@@ -14,6 +14,8 @@ server, and the models run locally in Ollama or LM Studio.
 - [uv](https://docs.astral.sh/uv/), which installs Python 3.11 itself
 - Docker, to run Qdrant locally
 - [Ollama](https://ollama.com/) or [LM Studio](https://lmstudio.ai/) for the models
+- [Node.js](https://nodejs.org/), only for the Brave search provider: its MCP server runs
+  locally through `npx`
 - GNU Make, optional: every target is one plain command (see Commands). On Windows:
   `winget install ezwinports.make` or `choco install make`.
 
@@ -96,7 +98,8 @@ priority. Groups nest with `__`.
 | `LLM__TIMEOUT_SECONDS` | `300` | Timeout of one model call |
 | `LLM__RESEARCH_MODEL_NAME` | `qwen3:8b` | Model that writes the research step's PRO and CON search queries, as the model server names it (Ollama `qwen3:8b`; LM Studio uses its own names) |
 | `HTTP_CLIENT__TIMEOUT_SECONDS` | `30` | Default timeout of outbound requests |
-| `WEB__SEARCH_PROVIDER_NAMES` | `["duckduckgo"]` | Search providers asked when the caller names none, as a JSON list: `duckduckgo`, `wikipedia` |
+| `WEB__SEARCH_PROVIDER_NAMES` | `["duckduckgo"]` | Search providers asked when the caller names none, as a JSON list: `duckduckgo`, `wikipedia`, `tavily`, `exa`, `brave`. A provider that needs a key must have one, or startup fails |
+| `WEB__SEARCH_PROVIDERS__<NAME>__API_KEY` | unset | API key of `TAVILY`, `EXA` or `BRAVE`, which are searched through their MCP servers (Tavily's and Exa's hosted ones, Brave's started with `npx`). A provider without a key can't be asked; the free ones take no key |
 | `WEB__IS_FACT_CHECK_BLOCKLIST_ENABLED` | `false` | Leave fact-check sites out of searches and page fetches, for evaluations on fact-checked claims |
 | `WEB__IS_FROZEN` | `false` | Answer searches and page fetches only from the web cache in the database, so an experiment repeats exactly; what the cache lacks fails with 13005. A copy of the SQLite file keeps a run's cache |
 
@@ -132,3 +135,4 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 13005 | `WEB_CACHE_MISS_IN_FROZEN_MODE` | frozen mode is on and the web cache has no answer for the search or page |
 | 13006 | `RESEARCH_FILE_WRITE_FAILED` | the research file couldn't be written (a path that isn't writable, a full disk) |
 | 13007 | `RESEARCH_EVIDENCE_NOT_FOUND` | the research read no page for the motion: every search or page fetch failed, or frozen mode had none cached |
+| 13008 | `SEARCH_PROVIDER_NOT_CONFIGURED` | a search named a provider that needs an API key and has none in `WEB__SEARCH_PROVIDERS__<NAME>__API_KEY` |

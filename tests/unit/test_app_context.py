@@ -4,10 +4,20 @@ from functools import partial
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from pydantic import SecretStr
 
 from arena.app_context import AppContext
-from arena.config.settings import AppSettings
+from arena.config.settings import AppSettings, SearchProviderSettings, WebSettings
 from arena.services.health import HealthService
+from arena.web.models.search import SearchProviderName
+from arena.web.search_providers.brave_search_provider import BraveSearchProvider
+from arena.web.search_providers.duckduckgo_search_provider import (
+    DuckDuckGoSearchProvider,
+)
+from arena.web.search_providers.tavily_search_provider import TavilySearchProvider
+from arena.web.search_providers.wikipedia_search_provider import (
+    WikipediaSearchProvider,
+)
 from arena.web.services.page import PageService
 from arena.web.services.research import ResearchService
 from arena.web.services.search import SearchService
@@ -87,3 +97,28 @@ class TestAppContext:
     ) -> None:
         async with AppContext.open(AppSettings()) as app_context:
             assert isinstance(app_context.build_research_service(), ResearchService)
+
+    def test_build_search_providers_adds_the_providers_that_have_a_key(
+        self,
+    ) -> None:
+        provider_settings = SearchProviderSettings(api_key=SecretStr("fake-key"))
+        web_settings = WebSettings(
+            search_providers={
+                SearchProviderName.TAVILY: provider_settings,
+                SearchProviderName.BRAVE: provider_settings,
+            }
+        )
+
+        search_providers = AppContext._build_search_providers(  # pyright: ignore[reportPrivateUsage] -- the wiring is the unit under test
+            MagicMock(), web_settings
+        )
+
+        assert {
+            provider_name: type(search_provider)
+            for provider_name, search_provider in search_providers.items()
+        } == {
+            SearchProviderName.DUCKDUCKGO: DuckDuckGoSearchProvider,
+            SearchProviderName.WIKIPEDIA: WikipediaSearchProvider,
+            SearchProviderName.TAVILY: TavilySearchProvider,
+            SearchProviderName.BRAVE: BraveSearchProvider,
+        }

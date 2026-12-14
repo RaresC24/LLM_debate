@@ -270,3 +270,46 @@ class TestSearchService:
         assert [result.source_url for result in search_results] == [
             "https://news.test/article"
         ]
+
+    @pytest.mark.asyncio
+    async def test_find_search_results_raises_when_a_provider_has_no_api_key(
+        self, duckduckgo_provider_mock: AsyncMock, wikipedia_provider_mock: AsyncMock
+    ) -> None:
+        search_service = build_search_service(
+            duckduckgo_provider_mock, wikipedia_provider_mock
+        )
+
+        with pytest.raises(AppException) as error:
+            await search_service.find_search_results(
+                QUERY, 5, [SearchProviderName.TAVILY]
+            )
+
+        assert error.value.error_code is AppErrorCode.SEARCH_PROVIDER_NOT_CONFIGURED
+        assert error.value.details == [{"provider_name": "tavily"}]
+
+    @pytest.mark.asyncio
+    async def test_find_search_results_answers_from_the_cache_without_an_api_key(
+        self,
+        duckduckgo_provider_mock: AsyncMock,
+        wikipedia_provider_mock: AsyncMock,
+        web_search_repository_mock: MagicMock,
+    ) -> None:
+        cached_results = [
+            build_search_result(
+                "https://cached.test/1", provider_name=SearchProviderName.TAVILY
+            )
+        ]
+        getattr(
+            web_search_repository_mock, FIND_CACHED_SEARCH
+        ).return_value = WebSearchMapper().build_web_search(
+            SearchProviderName.TAVILY, QUERY, 5, cached_results
+        )
+        search_service = build_search_service(
+            duckduckgo_provider_mock, wikipedia_provider_mock
+        )
+
+        search_results = await search_service.find_search_results(
+            QUERY, 5, [SearchProviderName.TAVILY]
+        )
+
+        assert search_results == cached_results

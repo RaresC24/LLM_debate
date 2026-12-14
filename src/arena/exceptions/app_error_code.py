@@ -86,6 +86,10 @@ class AppErrorCode(Enum):
         13007,
         "The research couldn't read any page for the motion.",
     )
+    SEARCH_PROVIDER_NOT_CONFIGURED = (
+        13008,
+        "The search provider has no API key in the settings.",
+    )
 
     def __init__(self, code: int, message: str) -> None:
         """

@@ -62,9 +62,10 @@ class SearchService:
             configured ones
         :return: The results, best first, ranked from 1
         :raises AppException: SEARCH_PROVIDER_REQUEST_FAILED when a provider can't
-            answer; WEB_CACHE_MISS_IN_FROZEN_MODE when frozen mode is on and a
-            provider's answer isn't cached; DATABASE_QUERY_FAILED when the cache
-            can't be read or written
+            answer; SEARCH_PROVIDER_NOT_CONFIGURED when a provider that isn't cached
+            needs an API key the settings lack; WEB_CACHE_MISS_IN_FROZEN_MODE when
+            frozen mode is on and a provider's answer isn't cached;
+            DATABASE_QUERY_FAILED when the cache can't be read or written
         """
         provider_names = (
             search_provider_names or self._web_settings.search_provider_names
@@ -95,9 +96,9 @@ class SearchService:
             logger.debug("Answered the {} search from the web cache", provider_name)
             return self._web_search_mapper.build_search_results(web_search)
         self._raise_when_frozen(provider_name)
-        search_results = await self._search_providers[
+        search_results = await self._find_search_provider(
             provider_name
-        ].find_search_results(query, result_count)
+        ).find_search_results(query, result_count)
         async with self._database.transactional_scope() as db_session:
             await WebSearchRepository(db_session).save(
                 self._web_search_mapper.build_web_search(
@@ -118,6 +119,23 @@ class SearchService:
                 AppErrorCode.WEB_CACHE_MISS_IN_FROZEN_MODE,
                 details=[{"provider_name": provider_name.value}],
             )
+
+    def _find_search_provider(
+        self, provider_name: SearchProviderName
+    ) -> SearchProvider:
+        """
+        Look up the provider to ask; one that needs an API key exists only with it.
+
+        :raises AppException: SEARCH_PROVIDER_NOT_CONFIGURED when it has no key
+        """
+        search_provider = self._search_providers.get(provider_name)
+        if search_provider is None:
+            logger.warning("The {} search provider has no API key", provider_name)
+            raise AppException(
+                AppErrorCode.SEARCH_PROVIDER_NOT_CONFIGURED,
+                details=[{"provider_name": provider_name.value}],
+            )
+        return search_provider
 
     def _merge_search_results(
         self, result_lists: list[list[SearchResultModel]], result_count: int
