@@ -49,6 +49,7 @@ in PowerShell or bash.
 | `make health` | `uv run python -m arena.main health` | check that the database and Qdrant answer |
 | `make mcp-server` | `uv run python -m arena.main mcp-server` | serve the `debate-tools` MCP server over stdio |
 | `make research MOTION="..."` | `uv run python -m arena.main research --motion "..."` | research a motion before a debate: write PRO and CON evidence to `data/research/<motion-slug>.jsonl` |
+| `make load-motions` | `uv run python -m arena.main load-motions` | write the motions to `data/motions.jsonl` and golden set G5 to `data/golden/g5_coverage.jsonl`, from the datasets in `data/raw/` |
 | `make harvest-fact-checks QUERY="..."` | `uv run python -m arena.main harvest-fact-checks --query "..."` | merge the published fact checks the Google Fact Check Tools API finds into `data/factchecks.jsonl` |
 
 `uv run python -m arena.main --help` lists the app's own commands.
@@ -64,6 +65,26 @@ the provider, the URL, title, text, publication date and fetch time. Pages are k
 and once per text; a search or page that fails is logged and skipped, and a run that reads no
 page fails with 13006 and keeps the motion's older file. `data/research/` holds the full text of
 scraped pages, so it is gitignored.
+
+`load-motions` reads two IBM Debater datasets you download yourself (both are listed on
+https://research.ibm.com/haifa/dept/vst/debating_data.shtml, under CC-BY-SA); `data/raw/` is
+gitignored:
+
+- **ArgKP-2021**, the Key Point Analysis 2021 shared task's data (31 topics with expert key
+  points): put its `key_points_train.csv`, `key_points_dev.csv` and `key_points_test.csv` in
+  `data/raw/argkp/` (any subfolder; `--argkp-directory` names another folder). Each needs the
+  columns `key_point_id`, `key_point`, `topic` and `stance` (`1` pro, `-1` con).
+- **Claim Stance** (55 topics with claims): put its CSV at
+  `data/raw/claim_stance/claim_stance_dataset_v1.csv` (`--claim-stance-file` names another
+  file). It needs the column `topicText`.
+
+Each topic becomes a motion (a topic in both datasets is kept once, as ArgKP's). Five motions,
+drawn with a fixed seed, form the dev split for tuning and the rest the test split, so the same
+files always give the same split. Each line of `data/motions.jsonl` is one motion: its id, text,
+dataset and split. Each line of `data/golden/g5_coverage.jsonl` is one ArgKP motion with its key
+points and their sides, which research should find evidence for. Both files are committed and
+are rewritten whole on each run. A missing file, a missing column or an unreadable row fails
+with 14000, naming the file and the line or columns.
 
 `harvest-fact-checks` takes `--query <text>` or `--source-url <url>`, each repeatable; a run
 takes one kind. A query asks the Google Fact Check Tools API (needs `WEB__FACT_CHECK_API_KEY`)
@@ -128,6 +149,7 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 11000 | database |
 | 12000 | vector store |
 | 13000 | web research |
+| 14000 | debates (`debate/`): motions |
 
 | Code | Name | When |
 |---|---|---|
@@ -152,3 +174,4 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 13007 | `SEARCH_PROVIDER_NOT_CONFIGURED` | a search named a provider that needs an API key and has none in `WEB__SEARCH_PROVIDERS__<NAME>__API_KEY` |
 | 13008 | `FACT_CHECK_API_NOT_CONFIGURED` | `harvest-fact-checks --query` ran without `WEB__FACT_CHECK_API_KEY` |
 | 13009 | `FACT_CHECK_API_REQUEST_FAILED` | the Google Fact Check Tools API failed or answered in an unexpected shape (a wrong key, an exhausted quota); the log holds the cause |
+| 14000 | `MOTION_DATASET_INVALID` | a motion dataset file is missing, can't be read, lacks a column `load-motions` reads, or has a row with an empty value or an unknown stance; the details name the file and the line or columns |

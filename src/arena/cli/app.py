@@ -9,6 +9,7 @@ from arena.cli.health import HealthCommand
 from arena.cli.mcp_server import McpServerCommand
 from arena.config.logging import get_logger, setup_logging
 from arena.config.settings import AppSettings, get_settings
+from arena.debate.cli.motion import LoadMotionsCommand
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
 from arena.helper.request_context import RequestContext
@@ -94,6 +95,7 @@ class CommandLineApp:
             McpServerCommand(),
             ResearchCommand(),
             HarvestFactChecksCommand(),
+            LoadMotionsCommand(),
         ]
 
     @staticmethod

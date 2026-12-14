@@ -7,7 +7,7 @@ APP := uv run python -m arena.main
 
 .PHONY: help sync format format-check lint lint-fix typecheck test check \
 	qdrant-up qdrant-down migrate downgrade-one downgrade-all health mcp-server research \
-	harvest-fact-checks
+	harvest-fact-checks load-motions
 
 # $(info) prints through make itself, so help needs no grep or awk; `cd .` is a no-op
 # both cmd and sh run as a builtin, so make has a command and prints nothing more.
@@ -29,6 +29,7 @@ help:
 	$(info make mcp-server     serve the debate-tools MCP server over stdio)
 	$(info make research MOTION="..."  write PRO and CON evidence on a motion to data/research/)
 	$(info make harvest-fact-checks QUERY="..."  merge the Fact Check API's fact checks into data/factchecks.jsonl)
+	$(info make load-motions   write data/motions.jsonl and golden set G5 from the datasets in data/raw/)
 	@cd .
 
 sync:
@@ -84,3 +85,7 @@ research:
 # Calls the Google Fact Check Tools API: a real run.
 harvest-fact-checks:
 	$(APP) harvest-fact-checks --query "$(QUERY)"
+
+# Reads the datasets downloaded to data/raw/; no network.
+load-motions:
+	$(APP) load-motions

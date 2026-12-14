@@ -5,6 +5,8 @@ from typing import Self
 from arena.config.logging import get_logger
 from arena.config.settings import AppSettings, WebSettings
 from arena.database.database import Database
+from arena.debate.helper.motion_dataset_reader import MotionDatasetReader
+from arena.debate.services.motion import MotionService
 from arena.helper.http_client import HttpClient
 from arena.helper.json_lines_file_helper import JsonLinesFileHelper
 from arena.helper.llm_client import LlmClient
@@ -195,6 +197,14 @@ class AppContext:
             ClaimReviewParser(),
             JsonLinesFileHelper(),
         )
+
+    def build_motion_service(self) -> MotionService:
+        """
+        Build the service that loads the motion datasets.
+
+        :return: A motion service over the local dataset files
+        """
+        return MotionService(MotionDatasetReader(), JsonLinesFileHelper())
 
     @staticmethod
     def _build_search_providers(

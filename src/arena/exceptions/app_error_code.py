@@ -103,6 +103,12 @@ class AppErrorCode(Enum):
         "The Google Fact Check Tools API couldn't complete the search.",
     )
 
+    # 14000 debate
+    MOTION_DATASET_INVALID = (
+        14000,
+        "A motion dataset file is missing or unreadable, or has a bad header or row.",
+    )
+
     def __init__(self, code: int, message: str) -> None:
         """
         :param code: Stable number logs and results refer to

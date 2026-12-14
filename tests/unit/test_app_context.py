@@ -8,6 +8,7 @@ from pydantic import SecretStr
 
 from arena.app_context import AppContext
 from arena.config.settings import AppSettings, SearchProviderSettings, WebSettings
+from arena.debate.services.motion import MotionService
 from arena.services.health import HealthService
 from arena.web.models.search import SearchProviderName
 from arena.web.search_providers.brave_search_provider import BraveSearchProvider
@@ -98,6 +99,13 @@ class TestAppContext:
     ) -> None:
         async with AppContext.open(AppSettings()) as app_context:
             assert isinstance(app_context.build_research_service(), ResearchService)
+
+    @pytest.mark.asyncio
+    async def test_build_motion_service_returns_a_motion_service(
+        self, class_mocks: dict[str, MagicMock]
+    ) -> None:
+        async with AppContext.open(AppSettings()) as app_context:
+            assert isinstance(app_context.build_motion_service(), MotionService)
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("fact_check_api_key", [None, SecretStr("fake-key")])
