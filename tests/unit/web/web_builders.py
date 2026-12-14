@@ -5,6 +5,7 @@ from uuid import UUID
 
 from arena.models.http import HttpResponseModel
 from arena.models.motion import DebateSide
+from arena.web.models.fact_check import FactCheckModel
 from arena.web.models.page import PageContentType, PageModel
 from arena.web.models.research import ResearchEvidenceModel
 from arena.web.models.search import SearchProviderName, SearchResultModel
@@ -127,4 +128,21 @@ def build_research_evidence(
         text="Nuclear output rose in 2022.",
         published_on=date(2024, 3, 5),
         fetched_at=datetime(2026, 12, 13, 21, 0, tzinfo=UTC),
+    )
+
+
+def build_fact_check(
+    review_url: str = "https://www.politifact.com/factchecks/2024/claim/",
+    claim_text: str = "Nuclear power causes more deaths than solar.",
+    textual_rating: str = "False",
+) -> FactCheckModel:
+    return FactCheckModel(
+        review_url=review_url,
+        claim_text=claim_text,
+        claimant="A blog",
+        claim_date=date(2024, 1, 5),
+        textual_rating=textual_rating,
+        publisher_name="PolitiFact",
+        review_date=date(2024, 1, 9),
+        language_code="en",
     )

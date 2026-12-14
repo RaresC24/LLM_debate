@@ -114,6 +114,12 @@ class WebSettings(BaseModel):
         "brave), e.g. WEB__SEARCH_PROVIDERS__TAVILY__API_KEY; a provider without "
         "one can't be asked",
     )
+    fact_check_api_key: SecretStr | None = Field(
+        default=None,
+        min_length=1,
+        description="API key of the Google Fact Check Tools API, which the fact-check "
+        "harvest searches; unset, the harvest reads only ClaimReview markup from pages",
+    )
     is_fact_check_blocklist_enabled: bool = Field(
         default=False,
         description="Whether searches and page fetches leave out fact-check sites, "

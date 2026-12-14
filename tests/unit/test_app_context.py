@@ -18,6 +18,7 @@ from arena.web.search_providers.tavily_search_provider import TavilySearchProvid
 from arena.web.search_providers.wikipedia_search_provider import (
     WikipediaSearchProvider,
 )
+from arena.web.services.fact_check import FactCheckService
 from arena.web.services.page import PageService
 from arena.web.services.research import ResearchService
 from arena.web.services.search import SearchService
@@ -97,6 +98,23 @@ class TestAppContext:
     ) -> None:
         async with AppContext.open(AppSettings()) as app_context:
             assert isinstance(app_context.build_research_service(), ResearchService)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("fact_check_api_key", [None, SecretStr("fake-key")])
+    async def test_build_fact_check_service_has_an_api_client_only_with_a_key(
+        self, class_mocks: dict[str, MagicMock], fact_check_api_key: SecretStr | None
+    ) -> None:
+        app_settings = AppSettings(
+            web=WebSettings(fact_check_api_key=fact_check_api_key)
+        )
+
+        async with AppContext.open(app_settings) as app_context:
+            fact_check_service = app_context.build_fact_check_service()
+
+        assert isinstance(fact_check_service, FactCheckService)
+        assert (
+            fact_check_service._google_fact_check_client is not None  # pyright: ignore[reportPrivateUsage] -- the wiring is the unit under test
+        ) is (fact_check_api_key is not None)
 
     def test_build_search_providers_adds_the_providers_that_have_a_key(
         self,

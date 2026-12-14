@@ -11,7 +11,7 @@ from arena.web.helper.page_extractor import PageExtractor
 from arena.web.helper.public_web_client import PublicWebClient
 from arena.web.helper.source_url_helper import SourceUrlHelper
 from arena.web.mapper.web_page_mapper import WebPageMapper
-from arena.web.models.page import PageModel
+from arena.web.models.page import PageContentType, PageModel
 from arena.web.repository.web_page import WebPageRepository
 from arena.web.services.crawl_policy import CrawlPolicy
 
@@ -79,6 +79,37 @@ class PageService:
             return cached_page
         self._raise_when_frozen(source_url)
         return await self._fetch_live_page(source_url)
+
+    async def fetch_page_html(self, source_url: str) -> str:
+        """
+        Download a page's HTML as served, for the markup its text leaves out, such
+        as a fact check's ClaimReview block.
+
+        The checks of `fetch_page` apply to every hop (blocklist, public address,
+        robots.txt, host turns). The HTML isn't cached, so frozen mode refuses it.
+
+        :param source_url: URL of the page
+        :return: The page's HTML
+        :raises AppException: PAGE_URL_NOT_ALLOWED when a hop's address is refused;
+            PAGE_BLOCKED_BY_ROBOTS when robots.txt disallows a hop;
+            PAGE_CONTENT_UNSUPPORTED when the page isn't HTML, or is too large;
+            WEB_CACHE_MISS_IN_FROZEN_MODE when frozen mode is on;
+            EXTERNAL_SERVICE_UNREACHABLE when the site can't be reached;
+            EXTERNAL_REQUEST_FAILED when it answers an error, or redirects too often
+            or without a location
+        """
+        self._raise_when_fact_check_site_blocked(source_url)
+        self._raise_when_frozen(source_url)
+        http_response = await self._public_web_client.fetch_response(
+            source_url, partial(self._guard_hop, [])
+        )
+        content_type = self._page_extractor.find_content_type(source_url, http_response)
+        if content_type is not PageContentType.HTML:
+            logger.warning("Refused {}: a PDF has no HTML markup", source_url)
+            raise AppException(
+                AppErrorCode.PAGE_CONTENT_UNSUPPORTED, details=[{"url": source_url}]
+            )
+        return http_response.text
 
     async def _find_cached_page(self, source_url: str) -> PageModel | None:
         """

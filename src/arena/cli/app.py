@@ -12,6 +12,7 @@ from arena.config.settings import AppSettings, get_settings
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
 from arena.helper.request_context import RequestContext
+from arena.web.cli.fact_check import HarvestFactChecksCommand
 from arena.web.cli.research import ResearchCommand
 
 logger = get_logger(__name__)
@@ -88,7 +89,12 @@ class CommandLineApp:
     @staticmethod
     def _list_commands() -> list[Command]:
         """List every command of the app; a feature adds its commands here."""
-        return [HealthCommand(), McpServerCommand(), ResearchCommand()]
+        return [
+            HealthCommand(),
+            McpServerCommand(),
+            ResearchCommand(),
+            HarvestFactChecksCommand(),
+        ]
 
     @staticmethod
     def _build_argument_parser(commands: Sequence[Command]) -> ArgumentParser:

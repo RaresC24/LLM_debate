@@ -10,6 +10,8 @@ from arena.helper.json_lines_file_helper import JsonLinesFileHelper
 from arena.helper.llm_client import LlmClient
 from arena.services.health import HealthService
 from arena.vector_store.vector_store import VectorStore
+from arena.web.helper.claim_review_parser import ClaimReviewParser
+from arena.web.helper.google_fact_check_client import GoogleFactCheckClient
 from arena.web.helper.page_extractor import PageExtractor
 from arena.web.helper.public_web_client import PublicWebClient
 from arena.web.mapper.web_page_mapper import WebPageMapper
@@ -27,6 +29,7 @@ from arena.web.search_providers.wikipedia_search_provider import (
     WikipediaSearchProvider,
 )
 from arena.web.services.crawl_policy import CrawlPolicy
+from arena.web.services.fact_check import FactCheckService
 from arena.web.services.page import PageService
 from arena.web.services.research import ResearchService
 from arena.web.services.search import SearchService
@@ -173,6 +176,23 @@ class AppContext:
             self._llm_client,
             self.build_search_service(),
             self.build_page_service(),
+            JsonLinesFileHelper(),
+        )
+
+    def build_fact_check_service(self) -> FactCheckService:
+        """
+        Build the service that harvests fact checks into the fact-check archive.
+
+        :return: A fact-check service; it can ask the Fact Check API only when the
+            settings have its key
+        """
+        fact_check_api_key = self._app_settings.web.fact_check_api_key
+        return FactCheckService(
+            GoogleFactCheckClient(self._http_client, fact_check_api_key)
+            if fact_check_api_key is not None
+            else None,
+            self.build_page_service(),
+            ClaimReviewParser(),
             JsonLinesFileHelper(),
         )
 

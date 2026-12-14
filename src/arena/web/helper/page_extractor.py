@@ -48,7 +48,7 @@ class PageExtractor:
             nor PDF, or larger than PAGE_MAX_BYTES; PAGE_TEXT_NOT_FOUND when no text
             can be read from it
         """
-        content_type = self._find_content_type(source_url, http_response)
+        content_type = self.find_content_type(source_url, http_response)
         if content_type is PageContentType.PDF:
             page = await asyncio.to_thread(
                 self._extract_pdf_page_blocking, source_url, http_response.content
@@ -61,12 +61,15 @@ class PageExtractor:
         return page
 
     @staticmethod
-    def _find_content_type(
+    def find_content_type(
         source_url: str, http_response: HttpResponseModel
     ) -> PageContentType:
         """
-        Tell whether the answer holds HTML or a PDF.
+        Tell whether a downloaded page holds HTML or a PDF that can be read.
 
+        :param source_url: URL the page was asked for
+        :param http_response: The page's answer
+        :return: HTML or PDF, from the content type or a PDF's signature
         :raises AppException: PAGE_CONTENT_UNSUPPORTED when it holds neither, or is
             larger than PAGE_MAX_BYTES
         """

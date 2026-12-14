@@ -36,6 +36,10 @@ class AppErrorCode(Enum):
         10005,
         "A data file couldn't be written.",
     )
+    DATA_FILE_UNREADABLE = (
+        10006,
+        "A data file couldn't be read or has a line of the wrong shape.",
+    )
 
     # 11000 database
     DATABASE_UNAVAILABLE = (
@@ -89,6 +93,14 @@ class AppErrorCode(Enum):
     SEARCH_PROVIDER_NOT_CONFIGURED = (
         13007,
         "The search provider has no API key in the settings.",
+    )
+    FACT_CHECK_API_NOT_CONFIGURED = (
+        13008,
+        "The Google Fact Check Tools API has no key in the settings.",
+    )
+    FACT_CHECK_API_REQUEST_FAILED = (
+        13009,
+        "The Google Fact Check Tools API couldn't complete the search.",
     )
 
     def __init__(self, code: int, message: str) -> None:

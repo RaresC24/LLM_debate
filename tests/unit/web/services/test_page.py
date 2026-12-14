@@ -282,3 +282,66 @@ class TestPageService:
         assert error.value.error_code is AppErrorCode.WEB_CACHE_MISS_IN_FROZEN_MODE
         assert error.value.details == [{"url": SOURCE_URL}]
         assert requested_urls == []
+
+    @pytest.mark.asyncio
+    async def test_fetch_page_html_returns_the_markup_after_reading_robots(
+        self, web_page_repository_mock: MagicMock
+    ) -> None:
+        answer, requested_urls = build_site_answer()
+
+        page_html = await build_page_service(answer).fetch_page_html(SOURCE_URL)
+
+        assert page_html == build_html_page().decode()
+        assert requested_urls == ["https://news.test/robots.txt", SOURCE_URL]
+        web_page_repository_mock.find_by_source_url.assert_not_awaited()
+        web_page_repository_mock.save.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_fetch_page_html_raises_when_robots_disallows_the_page(
+        self,
+    ) -> None:
+        answer, _ = build_site_answer(robots_text="User-agent: *\nDisallow: /")
+
+        with pytest.raises(AppException) as error:
+            await build_page_service(answer).fetch_page_html(SOURCE_URL)
+
+        assert error.value.error_code is AppErrorCode.PAGE_BLOCKED_BY_ROBOTS
+
+    @pytest.mark.asyncio
+    async def test_fetch_page_html_refuses_a_pdf(self) -> None:
+        def answer(request: httpx.Request) -> httpx.Response:
+            if request.url.path == "/robots.txt":
+                return httpx.Response(404)
+            return httpx.Response(
+                200, content=b"%PDF-1.7", headers={"content-type": "application/pdf"}
+            )
+
+        with pytest.raises(AppException) as error:
+            await build_page_service(answer).fetch_page_html(SOURCE_URL)
+
+        assert error.value.error_code is AppErrorCode.PAGE_CONTENT_UNSUPPORTED
+        assert error.value.details == [{"url": SOURCE_URL}]
+
+    @pytest.mark.asyncio
+    async def test_fetch_page_html_refuses_fact_check_sites_while_blocked(
+        self,
+    ) -> None:
+        answer, requested_urls = build_site_answer()
+
+        with pytest.raises(AppException) as error:
+            await build_page_service(
+                answer, is_fact_check_blocklist_enabled=True
+            ).fetch_page_html(FACT_CHECK_URL)
+
+        assert error.value.error_code is AppErrorCode.PAGE_URL_NOT_ALLOWED
+        assert requested_urls == []
+
+    @pytest.mark.asyncio
+    async def test_fetch_page_html_raises_when_frozen(self) -> None:
+        answer, requested_urls = build_site_answer()
+
+        with pytest.raises(AppException) as error:
+            await build_page_service(answer, is_frozen=True).fetch_page_html(SOURCE_URL)
+
+        assert error.value.error_code is AppErrorCode.WEB_CACHE_MISS_IN_FROZEN_MODE
+        assert requested_urls == []

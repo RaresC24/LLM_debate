@@ -49,6 +49,7 @@ in PowerShell or bash.
 | `make health` | `uv run python -m arena.main health` | check that the database and Qdrant answer |
 | `make mcp-server` | `uv run python -m arena.main mcp-server` | serve the `debate-tools` MCP server over stdio |
 | `make research MOTION="..."` | `uv run python -m arena.main research --motion "..."` | research a motion before a debate: write PRO and CON evidence to `data/research/<motion-slug>.jsonl` |
+| `make harvest-fact-checks QUERY="..."` | `uv run python -m arena.main harvest-fact-checks --query "..."` | merge the published fact checks the Google Fact Check Tools API finds into `data/factchecks.jsonl` |
 
 `uv run python -m arena.main --help` lists the app's own commands.
 
@@ -63,6 +64,17 @@ the provider, the URL, title, text, publication date and fetch time. Pages are k
 and once per text; a search or page that fails is logged and skipped, and a run that reads no
 page fails with 13006 and keeps the motion's older file. `data/research/` holds the full text of
 scraped pages, so it is gitignored.
+
+`harvest-fact-checks` takes `--query <text>` or `--source-url <url>`, each repeatable; a run
+takes one kind. A query asks the Google Fact Check Tools API (needs `WEB__FACT_CHECK_API_KEY`)
+for English fact checks, up to 200 claims; a source URL is a fact-check page whose
+`ClaimReview` markup is read, with the checks of a page fetch (robots.txt, public addresses,
+the fact-check blocklist when it is on) and no cache, so frozen mode refuses it. Each line of
+`data/factchecks.jsonl` is one fact check: the review URL, the claim, the claimant and claim
+date, the publisher's textual rating, the publisher, the review date and its language. Fact
+checks are merged by review URL and claim, so a harvest only adds or refreshes lines. The file
+is committed: it holds short claims and verdicts, not page text. A page that can't be read is
+logged and skipped; a failed API search fails the run and leaves the file as it was.
 
 An MCP client starts the server with the command
 `uv run --directory <path to this repository> python -m arena.main mcp-server`. Logs go to
@@ -100,6 +112,7 @@ priority. Groups nest with `__`.
 | `HTTP_CLIENT__TIMEOUT_SECONDS` | `30` | Default timeout of outbound requests |
 | `WEB__SEARCH_PROVIDER_NAMES` | `["duckduckgo"]` | Search providers asked when the caller names none, as a JSON list: `duckduckgo`, `wikipedia`, `tavily`, `exa`, `brave`. A provider that needs a key must have one, or startup fails |
 | `WEB__SEARCH_PROVIDERS__<NAME>__API_KEY` | unset | API key of `TAVILY`, `EXA` or `BRAVE`, which are searched through their MCP servers (Tavily's and Exa's hosted ones, Brave's started with `npx`). A provider without a key can't be asked; the free ones take no key |
+| `WEB__FACT_CHECK_API_KEY` | unset | API key of the Google Fact Check Tools API, which `harvest-fact-checks --query` searches; without it, the command reads only fact-check pages |
 | `WEB__IS_FACT_CHECK_BLOCKLIST_ENABLED` | `false` | Leave fact-check sites out of searches and page fetches, for evaluations on fact-checked claims |
 | `WEB__IS_FROZEN` | `false` | Answer searches and page fetches only from the web cache in the database, so an experiment repeats exactly; what the cache lacks fails with 13005. A copy of the SQLite file keeps a run's cache |
 
@@ -124,6 +137,7 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 10003 | `EXTERNAL_SERVICE_UNREACHABLE` | no connection to an external service, for example the model server isn't running |
 | 10004 | `LLM_OUTPUT_INVALID` | the model's answer doesn't have the expected shape, after the retries |
 | 10005 | `DATA_FILE_WRITE_FAILED` | a data file, such as a research file, couldn't be written (a path that isn't writable, a full disk) |
+| 10006 | `DATA_FILE_UNREADABLE` | a data file, such as `data/factchecks.jsonl`, couldn't be read or has a line of the wrong shape; the details name the line |
 | 11000 | `DATABASE_UNAVAILABLE` | the database doesn't answer |
 | 11001 | `DATABASE_QUERY_FAILED` | a database operation failed |
 | 12000 | `VECTOR_STORE_UNAVAILABLE` | Qdrant doesn't answer |
@@ -136,3 +150,5 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 13005 | `WEB_CACHE_MISS_IN_FROZEN_MODE` | frozen mode is on and the web cache has no answer for the search or page |
 | 13006 | `RESEARCH_EVIDENCE_NOT_FOUND` | the research read no page for the motion: every search or page fetch failed, or frozen mode had none cached |
 | 13007 | `SEARCH_PROVIDER_NOT_CONFIGURED` | a search named a provider that needs an API key and has none in `WEB__SEARCH_PROVIDERS__<NAME>__API_KEY` |
+| 13008 | `FACT_CHECK_API_NOT_CONFIGURED` | `harvest-fact-checks --query` ran without `WEB__FACT_CHECK_API_KEY` |
+| 13009 | `FACT_CHECK_API_REQUEST_FAILED` | the Google Fact Check Tools API failed or answered in an unexpected shape (a wrong key, an exhausted quota); the log holds the cause |

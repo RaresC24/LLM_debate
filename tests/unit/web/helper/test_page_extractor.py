@@ -146,3 +146,23 @@ class TestPageExtractor:
 
         assert page.published_on is None
         assert page.text == "Some article text"
+
+    @pytest.mark.parametrize(
+        ("content", "headers", "content_type"),
+        [
+            (b"<html></html>", HTML_HEADERS, PageContentType.HTML),
+            (
+                b"%PDF-1.7",
+                {"content-type": "application/octet-stream"},
+                PageContentType.PDF,
+            ),
+        ],
+    )
+    def test_find_content_type_tells_html_from_a_pdf(
+        self, content: bytes, headers: dict[str, str], content_type: PageContentType
+    ) -> None:
+        http_response = build_http_response(content=content, headers=headers)
+
+        assert (
+            PageExtractor().find_content_type(SOURCE_URL, http_response) is content_type
+        )
