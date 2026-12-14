@@ -9,6 +9,7 @@ from arena.models.evidence import (
     PageModel,
     SearchResultModel,
 )
+from arena.models.transcript import TranscriptModel
 
 
 class EvidenceRetriever(Protocol):
@@ -87,6 +88,18 @@ class ClaimExtractor(Protocol):
         ...
 
 
+class TranscriptReader(Protocol):
+    """Reads what was said in a debate, as the orchestrator recorded it (P5)."""
+
+    async def read(self, debate_id: str) -> TranscriptModel:
+        """
+        :param debate_id: Id of the debate
+        :return: The debate's transcript so far
+        :raises AppException: DEBATE_NOT_FOUND when there is no such debate
+        """
+        ...
+
+
 @dataclass(frozen=True)
 class DebateToolBackends:
     """
@@ -100,3 +113,4 @@ class DebateToolBackends:
     page_fetcher: PageFetcher
     page_ingester: PageIngester
     claim_extractor: ClaimExtractor
+    transcript_reader: TranscriptReader

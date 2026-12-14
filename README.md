@@ -97,6 +97,24 @@ creates its tables). Each entry holds the claim, the side that made it, the curr
 - **Lookup:** `ledger_lookup` matches the same words, or claims sharing at least 60% of
   their content words, within one debate.
 
+### Resources and prompts
+
+Besides tools, the server offers documents an agent reads (MCP resources) and versioned
+role prompts. The debate transcript comes from the orchestrator; until P5's is merged a
+fake serves one debate, `demo-debate`.
+
+| Resource | What it holds | Who may read it |
+|---|---|---|
+| `debate://{debate_id}/transcript` | the debate so far, in markdown, with each speaker's side | debater, verifier |
+| `debate://{debate_id}/transcript/anonymised` | the same, with the sides hidden behind "Speaker 1" and "Speaker 2", swapped for about half the debates | everyone with a role |
+| `debate://{debate_id}/ledger` | every checked claim with its verdict and status, as JSON | everyone with a role |
+| `arena://rubric` | the judge's rubric (v1) | everyone |
+| `arena://scoring` | the final-score formula and the penalty per verdict (v1) | everyone |
+
+The prompts `debater_v1(motion, side)`, `verifier_v1(motion)` and `judge_v1(motion)` are
+the system prompts of each role, kept in `src/arena/prompts/`. A change to a prompt is a
+new file (`_v2`), so results always name the prompt they used.
+
 ### Roles, write tokens and the audit log
 
 Every client sees every tool, but each call is checked against the caller's role. The
@@ -171,6 +189,7 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 12000 | `VECTOR_STORE_UNAVAILABLE` | Qdrant doesn't answer |
 | 12001 | `VECTOR_STORE_QUERY_FAILED` | a Qdrant operation failed |
 | 13000 | `PAGE_NOT_FOUND` | a page can't be fetched or read |
+| 13001 | `DEBATE_NOT_FOUND` | a resource names a debate there's no transcript of |
 | 14000 | `LEDGER_ENTRY_NOT_FOUND` | an update names a claim the ledger doesn't have |
 | 14001 | `LEDGER_ENTRY_EXISTS` | an add names a claim the ledger already has |
 | 14002 | `LEDGER_IDEMPOTENCY_KEY_REUSED` | an idempotency key comes back with a different write |
@@ -178,3 +197,4 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 15000 | `TOOL_NOT_ALLOWED` | the caller's role may not call the tool |
 | 15001 | `ROLE_UNKNOWN` | the connection names no role, or an unknown one |
 | 15002 | `WRITE_TOKEN_INVALID` | a write's token is missing, expired, or signed for another write |
+| 15003 | `RESOURCE_NOT_ALLOWED` | the caller's role may not read the resource, e.g. the judge and the named transcript |

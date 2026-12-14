@@ -3,7 +3,7 @@ import pytest
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
 from arena.models.policy import AgentRole
-from arena.services.access_policy import AccessPolicy
+from arena.services.access_policy import RESOURCES_BY_ROLE, AccessPolicy
 
 ALL_TOOLS = (
     "check_health",
@@ -71,3 +71,26 @@ class TestAccessPolicy:
         )
         assert AccessPolicy.is_write_tool("ingest")
         assert not AccessPolicy.is_write_tool("get_ledger")
+
+
+class TestResourceReads:
+    @pytest.mark.parametrize("role", list(AgentRole))
+    @pytest.mark.parametrize(
+        "resource", ["transcript", "transcript_anonymised", "ledger"]
+    )
+    def test_only_the_judge_is_kept_from_the_named_transcript(
+        self, role: AgentRole, resource: str
+    ) -> None:
+        if role is AgentRole.JUDGE and resource == "transcript":
+            with pytest.raises(AppException) as error:
+                AccessPolicy.check_resource_read(role, resource)
+            assert error.value.error_code == AppErrorCode.RESOURCE_NOT_ALLOWED
+        else:
+            AccessPolicy.check_resource_read(role, resource)
+        assert set(RESOURCES_BY_ROLE) == set(AgentRole)
+
+    def test_a_connection_without_a_role_reads_no_debate_resource(self) -> None:
+        with pytest.raises(AppException) as error:
+            AccessPolicy.check_resource_read(None, "ledger")
+
+        assert error.value.error_code == AppErrorCode.ROLE_UNKNOWN

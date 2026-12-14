@@ -6,14 +6,19 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
-from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.mcpserver.exceptions import ResourceError, ToolError
 
 from arena.app_context import AppContext
 from arena.config.logging import get_logger
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
-from arena.mcp import claims, evidence, health, ledger, web
+from arena.mcp import claims, evidence, health, ledger, prompts, resources, web
 from arena.models.policy import AgentRole, AuditOutcome
+from arena.services.access_policy import (
+    ANONYMISED_TRANSCRIPT_RESOURCE,
+    LEDGER_RESOURCE,
+    TRANSCRIPT_RESOURCE,
+)
 
 logger = get_logger(__name__)
 
@@ -26,8 +31,11 @@ POLICY_ERROR_CODES = frozenset(
         AppErrorCode.TOOL_NOT_ALLOWED,
         AppErrorCode.ROLE_UNKNOWN,
         AppErrorCode.WRITE_TOKEN_INVALID,
+        AppErrorCode.RESOURCE_NOT_ALLOWED,
     }
 )
+MARKDOWN_MIME_TYPE = "text/markdown"
+JSON_MIME_TYPE = "application/json"
 
 
 class DebateToolsServer:
@@ -68,6 +76,44 @@ class DebateToolsServer:
             ledger.get_ledger,
         ):
             self._add_tool(tool_handler)
+        self._add_debate_resource(
+            resources.read_transcript,
+            "debate://{debate_id}/transcript",
+            TRANSCRIPT_RESOURCE,
+            MARKDOWN_MIME_TYPE,
+        )
+        self._add_debate_resource(
+            resources.read_anonymised_transcript,
+            "debate://{debate_id}/transcript/anonymised",
+            ANONYMISED_TRANSCRIPT_RESOURCE,
+            MARKDOWN_MIME_TYPE,
+        )
+        self._add_debate_resource(
+            resources.read_ledger,
+            "debate://{debate_id}/ledger",
+            LEDGER_RESOURCE,
+            JSON_MIME_TYPE,
+        )
+        # Static documents can't see the caller, and every role may read them.
+        for static_reader, uri, name in (
+            (resources.read_rubric, "arena://rubric", "rubric"),
+            (resources.read_scoring, "arena://scoring", "scoring"),
+        ):
+            self._mcp_server.resource(
+                uri,
+                name=name,
+                description=inspect.getdoc(static_reader),
+                mime_type=MARKDOWN_MIME_TYPE,
+            )(static_reader)
+        for prompt_handler in (
+            prompts.debater_v1,
+            prompts.verifier_v1,
+            prompts.judge_v1,
+        ):
+            self._mcp_server.prompt(
+                name=prompt_handler.__name__,
+                description=inspect.getdoc(prompt_handler),
+            )(prompt_handler)
 
     @property
     def mcp_server(self) -> MCPServer[AppContext]:
@@ -133,6 +179,55 @@ class DebateToolsServer:
         self._mcp_server.add_tool(
             handle_tool_call, description=inspect.getdoc(tool_handler)
         )
+
+    def _add_debate_resource(
+        self,
+        resource_handler: Callable[..., Awaitable[str]],
+        uri_template: str,
+        resource_name: str,
+        mime_type: str,
+    ) -> None:
+        """
+        Register a resource template of one debate behind the role check; a refused
+        read is audited, and every error reaches the client with its code.
+
+        :param resource_handler: Handler taking `debate_id` and the context
+        :param uri_template: URI with a `{debate_id}` variable
+        :param resource_name: Name the access policy knows the resource by
+        :param mime_type: Type of the text the handler returns
+        """
+
+        @functools.wraps(resource_handler)
+        async def read_checked(*args: Any, **kwargs: Any) -> str:
+            role: AgentRole | None = None
+            try:
+                role = self._resolve_role(kwargs.get("context"))
+                self._app_context.build_access_policy().check_resource_read(
+                    role, resource_name
+                )
+                return await resource_handler(*args, **kwargs)
+            except AppException as app_exception:
+                if app_exception.error_code in POLICY_ERROR_CODES:
+                    await self._audit_quietly(
+                        role,
+                        f"resource:{resource_name}",
+                        None,
+                        AuditOutcome.REFUSED,
+                        app_exception.error_code,
+                        kwargs,
+                    )
+                raise ResourceError(
+                    self._build_tool_error_message(
+                        app_exception.error_code, app_exception.details
+                    )
+                ) from app_exception
+
+        self._mcp_server.resource(
+            uri_template,
+            name=resource_name,
+            description=inspect.getdoc(resource_handler),
+            mime_type=mime_type,
+        )(read_checked)
 
     async def _call_checked(
         self,

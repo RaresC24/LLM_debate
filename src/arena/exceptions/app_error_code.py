@@ -58,6 +58,10 @@ class AppErrorCode(Enum):
         13000,
         "The page can't be found or read.",
     )
+    DEBATE_NOT_FOUND = (
+        13001,
+        "There is no debate with this id.",
+    )
 
     # 14000 claim ledger
     LEDGER_ENTRY_NOT_FOUND = (
@@ -89,6 +93,10 @@ class AppErrorCode(Enum):
     WRITE_TOKEN_INVALID = (
         15002,
         "The write token is missing, expired or not valid for this write.",
+    )
+    RESOURCE_NOT_ALLOWED = (
+        15003,
+        "This role may not read this resource.",
     )
 
     def __init__(self, code: int, message: str) -> None:

@@ -21,6 +21,19 @@ VERIFIER_TOOLS = frozenset(
         "get_ledger",
     }
 )
+TRANSCRIPT_RESOURCE = "transcript"
+ANONYMISED_TRANSCRIPT_RESOURCE = "transcript_anonymised"
+LEDGER_RESOURCE = "ledger"
+# The judge sees only the anonymised transcript, so it can't favour a named side.
+RESOURCES_BY_ROLE: Mapping[AgentRole, frozenset[str]] = {
+    AgentRole.DEBATER: frozenset(
+        {TRANSCRIPT_RESOURCE, ANONYMISED_TRANSCRIPT_RESOURCE, LEDGER_RESOURCE}
+    ),
+    AgentRole.VERIFIER: frozenset(
+        {TRANSCRIPT_RESOURCE, ANONYMISED_TRANSCRIPT_RESOURCE, LEDGER_RESOURCE}
+    ),
+    AgentRole.JUDGE: frozenset({ANONYMISED_TRANSCRIPT_RESOURCE, LEDGER_RESOURCE}),
+}
 # A write tool and the arguments whose values its write token is signed for, so a
 # token for one claim or page can't be used for another.
 WRITE_TOOL_SCOPE_ARGUMENTS: Mapping[str, tuple[str, ...]] = {
@@ -74,6 +87,27 @@ class AccessPolicy:
             raise AppException(
                 AppErrorCode.TOOL_NOT_ALLOWED,
                 details=[{"role": role.value, "tool": tool}],
+            )
+
+    @staticmethod
+    def check_resource_read(role: AgentRole | None, resource: str) -> None:
+        """
+        Refuse a read the caller's role may not make. The rubric and the scoring
+        rules are open to everyone and never checked.
+
+        :param role: The caller's role; None when the connection has none
+        :param resource: Name of the debate resource read
+        :raises AppException: ROLE_UNKNOWN when the connection has no role;
+            RESOURCE_NOT_ALLOWED when the role may not read the resource
+        """
+        if role is None:
+            raise AppException(
+                AppErrorCode.ROLE_UNKNOWN, details=[{"resource": resource}]
+            )
+        if resource not in RESOURCES_BY_ROLE[role]:
+            raise AppException(
+                AppErrorCode.RESOURCE_NOT_ALLOWED,
+                details=[{"role": role.value, "resource": resource}],
             )
 
     @staticmethod

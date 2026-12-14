@@ -18,6 +18,8 @@ from arena.models.evidence import (
     PageModel,
     SearchResultModel,
 )
+from arena.models.ledger import DebateSide
+from arena.models.transcript import DebateTurnModel, TranscriptModel
 from arena.services.debate_tools import DebateToolBackends
 
 FAKE_MOTION_ID = "nuclear-energy"
@@ -79,6 +81,28 @@ FAKE_FACT_CHECKS = (
         url="https://example.org/factchecks/germany-coal",
         published=date(2023, 11, 3),
     ),
+)
+
+FAKE_DEBATE_ID = "demo-debate"
+FAKE_TRANSCRIPT = TranscriptModel(
+    debate_id=FAKE_DEBATE_ID,
+    motion="Nuclear energy should replace fossil fuels for electricity generation.",
+    turns=[
+        DebateTurnModel(
+            turn_id="t1",
+            round=1,
+            speaker=DebateSide.PRO,
+            text="France gets 80% of its electricity from nuclear power, and its "
+            "grid is among the cleanest in Europe.",
+        ),
+        DebateTurnModel(
+            turn_id="t2",
+            round=1,
+            speaker=DebateSide.CON,
+            text="The PRO side forgets cost: Flamanville 3 took seventeen years to "
+            "build. Solar got about 85% cheaper in a decade.",
+        ),
+    ],
 )
 
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
@@ -286,6 +310,22 @@ class FakeClaimExtractor:
         ]
 
 
+class FakeTranscriptReader:
+    """Serves the one fake debate."""
+
+    async def read(self, debate_id: str) -> TranscriptModel:
+        """
+        Return the fake debate's transcript.
+
+        :raises AppException: DEBATE_NOT_FOUND for any other debate
+        """
+        if debate_id != FAKE_DEBATE_ID:
+            raise AppException(
+                AppErrorCode.DEBATE_NOT_FOUND, details=[{"debate_id": debate_id}]
+            )
+        return FAKE_TRANSCRIPT
+
+
 def build_fake_debate_tool_backends() -> DebateToolBackends:
     """
     Build a fresh set of fakes: each set has its own ingested pages, so tests don't
@@ -302,4 +342,5 @@ def build_fake_debate_tool_backends() -> DebateToolBackends:
         page_fetcher=page_fetcher,
         page_ingester=FakePageIngester(page_fetcher, pages_by_motion),
         claim_extractor=FakeClaimExtractor(),
+        transcript_reader=FakeTranscriptReader(),
     )

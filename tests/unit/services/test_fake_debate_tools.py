@@ -95,3 +95,12 @@ class TestFakeBackends:
             )
 
         assert error.value.error_code == AppErrorCode.PAGE_NOT_FOUND
+
+    @pytest.mark.asyncio
+    async def test_reading_an_unknown_debate_raises_debate_not_found(self) -> None:
+        backends = build_fake_debate_tool_backends()
+
+        with pytest.raises(AppException) as error:
+            await backends.transcript_reader.read("missing")
+
+        assert error.value.error_code == AppErrorCode.DEBATE_NOT_FOUND
