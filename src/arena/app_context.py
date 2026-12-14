@@ -11,6 +11,7 @@ from arena.services.health import HealthService
 from arena.vector_store.vector_store import VectorStore
 from arena.web.helper.page_extractor import PageExtractor
 from arena.web.helper.public_web_client import PublicWebClient
+from arena.web.helper.research_file_writer import ResearchFileWriter
 from arena.web.mapper.web_page_mapper import WebPageMapper
 from arena.web.mapper.web_search_mapper import WebSearchMapper
 from arena.web.models.search import SearchProviderName
@@ -23,6 +24,7 @@ from arena.web.search_providers.wikipedia_search_provider import (
 )
 from arena.web.services.crawl_policy import CrawlPolicy
 from arena.web.services.page import PageService
+from arena.web.services.research import ResearchService
 from arena.web.services.search import SearchService
 
 logger = get_logger(__name__)
@@ -152,6 +154,20 @@ class AppContext:
             PageExtractor(),
             self._database,
             self._web_page_mapper,
+        )
+
+    def build_research_service(self) -> ResearchService:
+        """
+        Build the service that researches a motion before a debate.
+
+        :return: A research service over this context's model client and web search
+        """
+        return ResearchService(
+            self._app_settings.llm,
+            self._llm_client,
+            self.build_search_service(),
+            self.build_page_service(),
+            ResearchFileWriter(),
         )
 
     @staticmethod

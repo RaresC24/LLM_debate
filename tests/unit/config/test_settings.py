@@ -30,6 +30,7 @@ class TestAppSettings:
         assert app_settings.logging.level is LogLevel.INFO
         assert app_settings.vector_store.api_key is None
         assert app_settings.llm.timeout_seconds == 300.0
+        assert app_settings.llm.research_model_name == "qwen3:8b"
 
     def test_fails_when_a_value_is_invalid(
         self, monkeypatch: pytest.MonkeyPatch

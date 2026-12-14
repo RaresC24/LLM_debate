@@ -46,10 +46,21 @@ in PowerShell or bash.
 | `make downgrade-one` / `make downgrade-all` | `uv run alembic downgrade -1` / `... base` | undo the last migration or every one |
 | `make health` | `uv run python -m arena.main health` | check that the database and Qdrant answer |
 | `make mcp-server` | `uv run python -m arena.main mcp-server` | serve the `debate-tools` MCP server over stdio |
+| `make research MOTION="..."` | `uv run python -m arena.main research --motion "..."` | research a motion before a debate: write PRO and CON evidence to `data/research/<motion-slug>.jsonl` |
 
 `uv run python -m arena.main --help` lists the app's own commands.
 
 Before pushing, run `make format`, then `make check`. CI runs the same checks.
+
+`research` takes `--search-provider <name>` (repeat it for several; default
+`WEB__SEARCH_PROVIDER_NAMES`) and `--output-file <path>`. It is a real run: the model in
+`LLM__RESEARCH_MODEL_NAME` writes three search queries per side, then the pages they find are
+searched and fetched (through the web cache, so `WEB__IS_FROZEN=true` repeats a run offline).
+Each line of the file is one page: the motion id, the sides whose queries found it, the query,
+the provider, the URL, title, text, publication date and fetch time. Pages are kept once per URL
+and once per text; a search or page that fails is logged and skipped, and a run that reads no
+page fails with 13007 and keeps the motion's older file. `data/research/` holds the full text of
+scraped pages, so it is gitignored.
 
 An MCP client starts the server with the command
 `uv run --directory <path to this repository> python -m arena.main mcp-server`. Logs go to
@@ -83,6 +94,7 @@ priority. Groups nest with `__`.
 | `LLM__BASE_URL` | `http://localhost:11434/v1` | OpenAI-compatible API of the model server: Ollama at `:11434/v1`, LM Studio at `:1234/v1` |
 | `LLM__API_KEY` | unset | API key of the model server; unset for local ones |
 | `LLM__TIMEOUT_SECONDS` | `300` | Timeout of one model call |
+| `LLM__RESEARCH_MODEL_NAME` | `qwen3:8b` | Model that writes the research step's PRO and CON search queries, as the model server names it (Ollama `qwen3:8b`; LM Studio uses its own names) |
 | `HTTP_CLIENT__TIMEOUT_SECONDS` | `30` | Default timeout of outbound requests |
 | `WEB__SEARCH_PROVIDER_NAMES` | `["duckduckgo"]` | Search providers asked when the caller names none, as a JSON list: `duckduckgo`, `wikipedia` |
 | `WEB__IS_FACT_CHECK_BLOCKLIST_ENABLED` | `false` | Leave fact-check sites out of searches and page fetches, for evaluations on fact-checked claims |
@@ -118,3 +130,5 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 13003 | `PAGE_CONTENT_UNSUPPORTED` | the page is neither HTML nor PDF, or over 10 MB |
 | 13004 | `PAGE_TEXT_NOT_FOUND` | the page has no readable text, or the PDF can't be read |
 | 13005 | `WEB_CACHE_MISS_IN_FROZEN_MODE` | frozen mode is on and the web cache has no answer for the search or page |
+| 13006 | `RESEARCH_FILE_WRITE_FAILED` | the research file couldn't be written (a path that isn't writable, a full disk) |
+| 13007 | `RESEARCH_EVIDENCE_NOT_FOUND` | the research read no page for the motion: every search or page fetch failed, or frozen mode had none cached |

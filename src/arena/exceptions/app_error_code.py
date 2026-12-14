@@ -78,6 +78,14 @@ class AppErrorCode(Enum):
         13005,
         "Frozen mode is on and the web cache has no answer for this request.",
     )
+    RESEARCH_FILE_WRITE_FAILED = (
+        13006,
+        "The research file couldn't be written.",
+    )
+    RESEARCH_EVIDENCE_NOT_FOUND = (
+        13007,
+        "The research couldn't read any page for the motion.",
+    )
 
     def __init__(self, code: int, message: str) -> None:
         """

@@ -74,6 +74,12 @@ class LlmSettings(BaseModel):
     timeout_seconds: float = Field(
         default=300.0, gt=0, description="Timeout of one model call"
     )
+    research_model_name: str = Field(
+        default="qwen3:8b",
+        min_length=1,
+        description="Model that writes the PRO and CON search queries of the "
+        "research step, as the model server names it",
+    )
 
 
 class HttpClientSettings(BaseModel):

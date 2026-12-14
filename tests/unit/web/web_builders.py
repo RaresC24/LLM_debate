@@ -1,9 +1,12 @@
 import socket
 from datetime import UTC, date, datetime
 from typing import Any
+from uuid import UUID
 
 from arena.models.http import HttpResponseModel
+from arena.models.motion import DebateSide
 from arena.web.models.page import PageContentType, PageModel
+from arena.web.models.research import ResearchEvidenceModel
 from arena.web.models.search import SearchProviderName, SearchResultModel
 
 PUBLIC_ADDRESS = "93.184.215.14"
@@ -107,5 +110,21 @@ def build_page(
         text=text,
         published_on=date(2024, 3, 5),
         content_type=PageContentType.HTML,
+        fetched_at=datetime(2026, 12, 13, 21, 0, tzinfo=UTC),
+    )
+
+
+def build_research_evidence(
+    source_url: str = "https://news.test/nuclear",
+) -> ResearchEvidenceModel:
+    return ResearchEvidenceModel(
+        motion_id=UUID("88c2a482-6ac8-51cc-b150-34caee401ab6"),
+        debate_sides=[DebateSide.PRO],
+        query="nuclear power emissions per kwh",
+        provider_name=SearchProviderName.DUCKDUCKGO,
+        source_url=source_url,
+        title="Nuclear power in France",
+        text="Nuclear output rose in 2022.",
+        published_on=date(2024, 3, 5),
         fetched_at=datetime(2026, 12, 13, 21, 0, tzinfo=UTC),
     )
