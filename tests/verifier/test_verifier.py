@@ -42,6 +42,10 @@ def tool(name="retrieve_evidence", query="Germany nuclear reactors shut down"):
     return json.dumps({"action": "tool", "tool": name, "args": {"query": query}})
 
 
+def fetch(url):
+    return json.dumps({"action": "tool", "tool": "fetch_page", "args": {"url": url}})
+
+
 def verdict(label, quote, url):
     return json.dumps({"action": "verdict", "label": label, "quotes": [quote], "urls": [url],
                        "rationale": "The evidence says so."})
@@ -49,7 +53,8 @@ def verdict(label, quote, url):
 
 AGENT_ANSWERS = [
     tool(), verdict("supported", SHUTDOWN, SHUTDOWN_URL),                      # claim 1
-    tool("web_search", "Germany power emissions 2023"),
+    tool(query="Germany power emissions 2023"),
+    tool("web_search", "Germany power emissions 2023"), fetch(EMISSIONS_URL),
     verdict("refuted_major", EMISSIONS, EMISSIONS_URL),                       # claim 2
 ]                                                                             # claim 3: none
 
@@ -75,15 +80,19 @@ def test_the_opinion_is_never_checked_and_the_prediction_costs_nothing():
     v.verify_turn(turn())
     assert [x.kind for x in v.last_claims] == [
         ClaimKind.FACTUAL, ClaimKind.FACTUAL, ClaimKind.PREDICTION]
-    assert len(agent_backend.calls) == 4           # 2 per checked fact, none for the prediction
+    assert len(agent_backend.calls) == 6           # 2 + 4 for the facts, none for the prediction
     assert v.last_runs[2].calls == []
 
 
 def test_the_traces_are_kept():
     v, _ = verifier()
     v.verify_turn(turn())
+    lookups = ["ledger_lookup", "factcheck_lookup"]   # nothing matched, so the search ran
     assert [[c.tool for c in run.calls] for run in v.last_runs] == [
-        ["retrieve_evidence"], ["web_search"], []]
+        lookups + ["retrieve_evidence"],
+        lookups + ["retrieve_evidence", "web_search", "fetch_page"],
+        []]
+    assert [run.route for run in v.last_runs] == ["search", "search", "prediction"]
 
 
 def test_a_turn_without_claims_gives_no_verdicts():
@@ -128,6 +137,6 @@ def test_make_verifier_shares_one_model_between_extractor_and_agent():
     v = make_verifier(backend, fake_toolbox(), max_calls=4)
     verdicts = v.verify_turn(turn())
     assert [x.label for x in verdicts][:2] == [VerdictLabel.SUPPORTED, VerdictLabel.REFUTED_MAJOR]
-    assert len(backend.calls) == 5 and v.checker.max_calls == 4
+    assert len(backend.calls) == 7 and v.checker.max_calls == 4
     assert "claim extractor" in backend.calls[0][0]["content"]
     assert "verifier C" in backend.calls[1][0]["content"]

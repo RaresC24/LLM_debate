@@ -6,13 +6,14 @@ from pydantic import ValidationError
 from arena.core.llm import FaultyBackend, MockBackend
 from arena.core.schemas import Claim, ClaimKind, Side, Turn, VerdictLabel
 from arena.verifier import LLMClaimExtractor, Verifier
-from arena.verifier.fakes import WEB, fake_toolbox
+from arena.verifier.fakes import PAGES, fake_toolbox
 from arena.verifier.fixed import FixedPipeline, VerdictAnswer
 
 SHUTDOWN = "Germany shut down its last three nuclear reactors on 15 April 2023."
 SHUTDOWN_URL = "https://example.org/evidence/germany-nuclear-exit"
-EMISSIONS = WEB[0].quote
-EMISSIONS_URL = WEB[0].url
+EMISSIONS = ("Germany's power-sector emissions fell in 2023 to their lowest level in decades, as "
+             "coal use dropped.")
+EMISSIONS_URL = PAGES[0].url
 
 
 def claim(text: str = "Germany shut down its last three nuclear reactors in April 2023.",
@@ -50,7 +51,8 @@ def test_the_web_is_searched_only_when_the_local_search_finds_nothing():
     fp, _ = pipeline([answer("refuted_major", [EMISSIONS], [EMISSIONS_URL])],
                      tools=fake_toolbox(local=[]))
     run = fp.check(claim("Germany's power-sector emissions rose in 2023."))
-    assert [c.tool for c in run.calls] == ["retrieve_evidence", "web_search"]
+    assert [c.tool for c in run.calls] == ["retrieve_evidence", "web_search", "fetch_page"]
+    assert run.calls[2].args == {"url": EMISSIONS_URL}   # the first result's page
     assert run.verdict.label is VerdictLabel.REFUTED_MAJOR
 
 
@@ -65,7 +67,7 @@ def test_unlike_the_agent_it_stops_at_unhelpful_local_results():
 
 
 def test_no_evidence_at_all_means_no_model_call():
-    fp, backend = pipeline([], tools=fake_toolbox(local=[], web=[]))
+    fp, backend = pipeline([], tools=fake_toolbox(local=[], pages=[]))
     run = fp.check(claim("Bananas cost twice as much in Peru as in 2010."))
     assert run.verdict.label is VerdictLabel.UNVERIFIABLE
     assert "No evidence" in run.verdict.rationale and len(run.calls) == 2

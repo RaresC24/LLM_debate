@@ -1,9 +1,10 @@
-
 from __future__ import annotations
 
 import re
 
 from arena.core.schemas import Evidence
+
+MIN_QUOTE_CHARS = 20  # shorter "quotes" ("Germany shut down") prove too little
 
 
 def squash(text: str) -> str:
@@ -11,14 +12,18 @@ def squash(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().strip("\"'“”‘’").rstrip(".").strip().lower()
 
 
-def found_citations(quotes: list[str], urls: list[str],
-                    evidence: list[Evidence]) -> tuple[list[str], list[str]]:
-    """The quotes and URLs that really appear in the evidence the tools returned. A quote may be
-    part of a passage (10 characters at least); case, spacing and outer quote marks don't
-    matter. A URL must match exactly, apart from a trailing slash."""
-    passages = [squash(e.quote) for e in evidence]
-    found_urls = {e.url.rstrip("/") for e in evidence}
-    kept_quotes = [q for q in quotes
-                   if len(squash(q)) >= 10 and any(squash(q) in p for p in passages)]
-    kept_urls = [u for u in urls if u.rstrip("/") in found_urls]
-    return kept_quotes, kept_urls
+def cite(quotes: list[str], evidence: list[Evidence]) -> tuple[list[str], list[str]]:
+    """The quotes that really appear in the evidence (a passage, or a sentence of a fetched page),
+    and the URL each one came from. The URLs are taken from the evidence, never from the model,
+    so a verdict can't pair a real quote with the wrong source. A quote may be part of a
+    passage; case, spacing and outer quote marks don't matter."""
+    kept, urls = [], []
+    for quote in quotes:
+        q = squash(quote)
+        source = next((e for e in evidence if len(q) >= MIN_QUOTE_CHARS and q in squash(e.quote)),
+                      None)
+        if source is not None:
+            kept.append(quote)
+            if source.url not in urls:
+                urls.append(source.url)
+    return kept, urls

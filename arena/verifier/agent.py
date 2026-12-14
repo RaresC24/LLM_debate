@@ -1,5 +1,3 @@
-
-
 from __future__ import annotations
 
 import logging
@@ -12,15 +10,29 @@ from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from arena.core.llm import ChatBackend, StructuredModel, StructuredOutputError
-from arena.core.schemas import Claim, ClaimKind, Evidence, Verdict, VerdictLabel
-from arena.verifier.citations import found_citations
+from arena.core.schemas import Claim, ClaimKind, Evidence, Page, SearchResult, Verdict, VerdictLabel
+from arena.verifier.citations import cite, squash
 from arena.verifier.tools import MAX_TOOL_CALLS, ToolBox, ToolBudget, ToolCall
 
 log = logging.getLogger(__name__)
 
-PROMPT_PATH = Path(__file__).parent / "prompts" / "agent_v1.md"
+PROMPT_PATH = Path(__file__).parent / "prompts" / "agent_v2.md"
 BUDGET_USED_UP = "The tool budget is used up. Give your verdict now, using only the results above."
 MAX_REJECTIONS = 2  # verdicts sent back for citing nothing found, before the agent gives up
+REUSE_AT = 0.8  # how closely a ledger entry or a fact-check must match the claim to be reused
+LOOKUP_TOOLS = ("ledger_lookup", "factcheck_lookup")
+WRITE_TOOLS = ("ingest",)  # run by the code after a verdict, never offered to the model
+DEFAULT_PER_TOOL = {"web_search": 3}  # web searches are the slow, rate-limited calls
+SEARCH_TOOLS = ("retrieve_evidence", "web_search")
+RATINGS = {  # a fact-checker's rating -> our label; any other rating is not reused
+    "true": VerdictLabel.SUPPORTED, "mostly true": VerdictLabel.SUPPORTED,
+    "correct": VerdictLabel.SUPPORTED, "accurate": VerdictLabel.SUPPORTED,
+    "half true": VerdictLabel.REFUTED_MINOR, "mixture": VerdictLabel.REFUTED_MINOR,
+    "misleading": VerdictLabel.REFUTED_MINOR, "partly false": VerdictLabel.REFUTED_MINOR,
+    "exaggerated": VerdictLabel.REFUTED_MINOR,
+    "mostly false": VerdictLabel.REFUTED_MAJOR, "false": VerdictLabel.REFUTED_MAJOR,
+    "incorrect": VerdictLabel.REFUTED_MAJOR, "pants on fire": VerdictLabel.REFUTED_MAJOR,
+}
 
 
 class AgentStep(BaseModel):
@@ -51,6 +63,8 @@ class AgentState(TypedDict):
     messages: list[dict[str, str]]
     budget: ToolBudget
     evidence: list[Evidence]
+    leads: list[str]      # URLs from web_search: the only pages fetch_page may read
+    fetched: list[str]    # pages read: a verdict citing one gets it ingested
     step: AgentStep | None
     failed: bool
     rejections: int
@@ -60,47 +74,103 @@ class AgentState(TypedDict):
 
 @dataclass
 class AgentRun:
-    """The result for one claim: the verdict, and the trace of how the agent got there."""
+    """The result for one claim: the verdict, and the trace of how the checker got there.
+    `route` is where the verdict came from: "prediction", "ledger", "factcheck" or "search"."""
 
     verdict: Verdict
     calls: list[ToolCall] = field(default_factory=list)
     evidence: list[Evidence] = field(default_factory=list)
     messages: list[dict[str, str]] = field(default_factory=list)
+    route: str = "search"
 
 
 class ClaimAgent:
-    """Checks one claim at a time with the tools in `tools`, at most `max_calls` calls each."""
+    """The agentic verifier (R5): reuses a verdict from the ledger or a fact-check when one
+    matches; otherwise searches the local evidence, rewrites its queries, falls back to the web,
+    and gives a verdict that cites only what it read. A web page the verdict cites is then
+    ingested, so later claims find it locally."""
 
     def __init__(self, backend: ChatBackend, tools: ToolBox, max_calls: int = MAX_TOOL_CALLS,
                  per_tool: dict[str, int] | None = None, think: bool = False,
-                 max_retries: int = 2, prompt: str | None = None):
+                 max_retries: int = 2, prompt: str | None = None, use_ledger: bool = True,
+                 use_factchecks: bool = True, reuse_at: float = REUSE_AT):
         self.model = StructuredModel(backend, AgentStep, max_retries=max_retries)
         self.tools = tools
         self.max_calls = max_calls
-        self.per_tool = dict(per_tool or {})
+        self.per_tool = {**DEFAULT_PER_TOOL, **(per_tool or {})}
+        self.ingested: set[str] = set()  # pages this agent has added, across claims
         self.think = think
+        self.use_ledger, self.use_factchecks, self.reuse_at = use_ledger, use_factchecks, reuse_at
         template = prompt or PROMPT_PATH.read_text(encoding="utf-8")
         self.system_prompt = Template(template).safe_substitute(
-            tools=tools.describe(), max_calls=max_calls)
+            tools=tools.describe(exclude=LOOKUP_TOOLS + WRITE_TOOLS), max_calls=max_calls)
         self.graph = self._build_graph()
 
     def check(self, claim: Claim) -> AgentRun:
-        """Check one claim. Predictions are labelled Unverifiable without calling anything."""
+        """Check one claim, cheapest source first: a prediction needs nothing; then the ledger
+        and the fact-checks; then the search loop."""
         if claim.kind is ClaimKind.PREDICTION:
             return AgentRun(self._unverifiable(
-                claim, "A prediction about the future can't be checked yet.", confidence=1.0))
+                claim, "A prediction about the future can't be checked yet.", confidence=1.0),
+                route="prediction")
+        lookups = ToolBudget(max_calls=len(LOOKUP_TOOLS))  # cheap reads, outside the 8 calls
+        reused = self._reuse(claim, lookups)
+        if reused is not None:
+            return reused
         budget = ToolBudget(max_calls=self.max_calls, per_tool=dict(self.per_tool))
         state: AgentState = {
             "claim": claim, "messages": self._first_messages(claim), "budget": budget,
-            "evidence": [], "step": None, "failed": False, "rejections": 0, "rejected": False,
-            "verdict": None,
+            "evidence": [], "leads": [], "fetched": [], "step": None,
+            "failed": False, "rejections": 0, "rejected": False, "verdict": None,
         }
         # each tool call is 2 graph steps (decide, act); each sent-back verdict is 1 more; the
         # last decide and finish are 2 more
         limit = 2 * self.max_calls + MAX_REJECTIONS + 6
         end = self.graph.invoke(state, config={"recursion_limit": limit})
-        return AgentRun(end["verdict"], list(budget.calls), end["evidence"], end["messages"])
+        writes = self._ingest_cited(end["verdict"], end["fetched"])
+        return AgentRun(end["verdict"], lookups.calls + budget.calls + writes, end["evidence"],
+                        end["messages"])
 
+    def _ingest_cited(self, verdict: Verdict, fetched: list[str]) -> list[ToolCall]:
+        """The ingest decision, as a rule: a web page the verdict cites was useful, and its
+        quotes were checked, so it goes into the local collection (only with a write token,
+        which the fake toolbox simulates). Pages read but not cited are left out."""
+        if "ingest" not in self.tools.tools:
+            return []
+        pages = [u for u in verdict.urls if u in fetched and u not in self.ingested]
+        writes = ToolBudget(max_calls=len(pages))
+        for url in pages:
+            if self.tools.call("ingest", {"url": url}, writes).ok:
+                self.ingested.add(url)
+        return writes.calls
+
+    def _reuse(self, claim: Claim, lookups: ToolBudget) -> AgentRun | None:
+        """The plan's step [2]: a close enough match in the ledger or a professional fact-check
+        gives the verdict, with no model call and no search."""
+        if self.use_ledger and "ledger_lookup" in self.tools.tools:
+            for entry in self._lookup("ledger_lookup", claim, lookups):
+                if (entry.score or 0) >= self.reuse_at:
+                    old = entry.verdict
+                    verdict = Verdict(
+                        claim_id=claim.claim_id, label=old.label, quotes=old.quotes,
+                        urls=old.urls, confidence=old.confidence,
+                        rationale=f"Reused from the ledger ({entry.claim_id}, match "
+                                  f"{entry.score:.2f}): {old.rationale}")
+                    return AgentRun(verdict, list(lookups.calls), route="ledger")
+        if self.use_factchecks and "factcheck_lookup" in self.tools.tools:
+            for check in self._lookup("factcheck_lookup", claim, lookups):
+                label = RATINGS.get(check.rating.strip().lower())
+                if label is not None and (check.score or 0) >= self.reuse_at:
+                    verdict = Verdict(
+                        claim_id=claim.claim_id, label=label, quotes=[check.claim],
+                        urls=[check.url], confidence=1.0,
+                        rationale=f'{check.publisher} rated the matching claim "{check.claim}" '
+                                  f"as {check.rating} (match {check.score:.2f}).")
+                    return AgentRun(verdict, list(lookups.calls), route="factcheck")
+        return None
+
+    def _lookup(self, tool: str, claim: Claim, lookups: ToolBudget) -> list:
+        return self.tools.call(tool, {"claim": claim.text}, lookups).data or []
 
     def _build_graph(self):
         graph = StateGraph(AgentState)
@@ -144,18 +214,51 @@ class ClaimAgent:
         return "act"
 
     def _act(self, state: AgentState) -> dict:
-        """Run the tool the model asked for (ToolBox checks it first) and show it the result."""
+        """Run the tool the model asked for, if the routing rules allow it (ToolBox checks the
+        rest), and show the model the result."""
         step, budget = state["step"], state["budget"]
+        problem = self._call_problem(step, state)
+        if problem:
+            budget.calls.append(ToolCall(step.tool, dict(step.args), ok=False, error=problem))
+            note = self._user(f"Refused: {problem}\n\nTool calls left: {budget.left}.")
+            return {"messages": state["messages"] + [note]}
         result = self.tools.call(step.tool, step.args, budget)
         note = self._user(f"Result of {step.tool}:\n{result.text}\n\n"
                           f"Tool calls left: {budget.left}.")
-        return {"messages": state["messages"] + [note],
-                "evidence": state["evidence"] + result.evidence}
+        update: dict = {"messages": state["messages"] + [note],
+                        "evidence": state["evidence"] + result.evidence}
+        if isinstance(result.data, list) and result.data and \
+                all(isinstance(r, SearchResult) for r in result.data):
+            update["leads"] = state["leads"] + [r.url for r in result.data]
+        elif isinstance(result.data, Page):
+            update["fetched"] = state["fetched"] + [result.data.url]
+        return update
+
+    def _call_problem(self, step: AgentStep, state: AgentState) -> str | None:
+        """Branched routing, enforced in code: why this call isn't allowed yet, or None."""
+        tool, args, calls = step.tool, step.args, state["budget"].calls
+        done = {c.tool for c in calls if c.ok}
+        if tool in LOOKUP_TOOLS:
+            return "the ledger and the fact-checks were already looked up before you started."
+        if tool in WRITE_TOOLS:
+            return "a page you fetched and cite is ingested automatically after your verdict."
+        if tool == "web_search" and "retrieve_evidence" in self.tools.tools \
+                and "retrieve_evidence" not in done:
+            return "search the local evidence (retrieve_evidence) before the web."
+        if tool == "fetch_page" and args.get("url") not in state["leads"]:
+            return "fetch only a URL from your web_search results."
+        if tool in SEARCH_TOOLS:
+            query = squash(str(args.get("query", "")))
+            if any(c.ok and c.tool == tool and squash(str(c.args.get("query", ""))) == query
+                   for c in calls):  # only searches that ran: a refused one may be tried later
+                return ("you already ran that search; rewrite the query (other words, names "
+                        "or numbers).")
+        return None
 
     def _finish(self, state: AgentState) -> dict:
         claim, step = state["claim"], state["step"]
         if step is not None and step.action == "verdict":
-            quotes, urls = found_citations(step.quotes, step.urls, state["evidence"])
+            quotes, urls = cite(step.quotes, state["evidence"])
             if step.label is not VerdictLabel.UNVERIFIABLE and not quotes:
                 return {"verdict": self._unverifiable(
                     claim, "The model's verdict cited nothing the tools had returned.", 0.0)}
@@ -169,25 +272,21 @@ class ClaimAgent:
             reason = f"No verdict within the budget of {self.max_calls} tool calls."
         return {"verdict": self._unverifiable(claim, reason, confidence=0.0)}
 
-
-
     def _verdict_problem(self, step: AgentStep, state: AgentState) -> str | None:
         """Why a verdict can't be accepted yet, or None. Said to the model so it can fix it."""
         if not state["budget"].calls and state["budget"].left > 0:
             return "call a tool to search for evidence before giving a verdict."
         if step.label is VerdictLabel.UNVERIFIABLE:
             return None
-        quotes, urls = found_citations(step.quotes, step.urls, state["evidence"])
-        missing = ([q for q in step.quotes if q not in quotes]
-                   + [u for u in step.urls if u not in urls])
+        quotes, _ = cite(step.quotes, state["evidence"])
         if not quotes:
-            return ("a verdict other than unverifiable must quote at least one sentence from the "
-                    "tool results above, word for word, with its URL.")
-        if missing:
-            return "these were not in any tool result: " + "; ".join(missing)
+            return ("a verdict other than unverifiable must quote at least one sentence, word for "
+                    "word, from the local passages or the pages you fetched (search snippets "
+                    "can't be quoted).")
+        invented = [q for q in step.quotes if q not in quotes]
+        if invented:
+            return "these quotes are not in any passage or fetched page: " + "; ".join(invented)
         return None
-
-
 
     def _user(self, text: str) -> dict[str, str]:
         """A user message, ending with Qwen3's thinking switch (the thinking toggle)."""

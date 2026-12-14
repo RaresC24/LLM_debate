@@ -7,6 +7,7 @@ from typing import Protocol
 
 from arena.core.schemas import Claim, ClaimKind, Evidence, Verdict, VerdictLabel
 from arena.verifier.agent import AgentRun
+from arena.verifier.fixed import fixed_evidence
 from arena.verifier.tools import ToolBox, ToolBudget
 
 NLI_MODEL = "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli"
@@ -62,15 +63,17 @@ class DebertaNLI:
 
 
 class NLIBaseline:
-    """Checks a claim with at most 2 searches and no language model."""
+    """Checks a claim with at most 3 tool calls (the fixed pipeline's searches) and no language
+    model."""
 
     def __init__(self, scorer: NLIScorer, tools: ToolBox, k: int = 3, threshold: float = 0.5,
-                 local_tool: str = "retrieve_evidence", web_tool: str = "web_search"):
+                 local_tool: str = "retrieve_evidence", web_tool: str = "web_search",
+                 page_tool: str = "fetch_page"):
         self.scorer = scorer
         self.tools = tools
         self.k = k
         self.threshold = threshold
-        self.local_tool, self.web_tool = local_tool, web_tool
+        self.local_tool, self.web_tool, self.page_tool = local_tool, web_tool, page_tool
         self.last_joint: NLIScores | None = None  # the last claim's scores, for traces
         self.last_scores: list[tuple[NLIScores, Evidence]] = []
 
@@ -79,10 +82,9 @@ class NLIBaseline:
         if claim.kind is ClaimKind.PREDICTION:
             return AgentRun(_verdict(claim, VerdictLabel.UNVERIFIABLE,
                                      "A prediction about the future can't be checked yet.", 1.0))
-        budget = ToolBudget(max_calls=2)
-        evidence = self._search(self.local_tool, claim, budget)  # the fixed pipeline's searches
-        if not evidence:
-            evidence = self._search(self.web_tool, claim, budget)
+        budget = ToolBudget(max_calls=3)
+        evidence = fixed_evidence(self.tools, claim, self.k, budget, self.local_tool,
+                                  self.web_tool, self.page_tool)  # the fixed pipeline's searches
         if not evidence:
             return AgentRun(_verdict(claim, VerdictLabel.UNVERIFIABLE,
                                      "No evidence was found for this claim.", 1.0),
@@ -102,9 +104,6 @@ class NLIBaseline:
                                f"NLI: the evidence neither supports nor contradicts the claim "
                                f"(neutral p = {joint.neutral:.2f}).", joint.neutral)
         return AgentRun(verdict, list(budget.calls), evidence)
-
-    def _search(self, tool: str, claim: Claim, budget: ToolBudget) -> list[Evidence]:
-        return self.tools.call(tool, {"query": claim.text, "k": self.k}, budget).evidence
 
     def _cited(self, claim: Claim, label: VerdictLabel, p: float, direction: str,
                evidence: list[Evidence]) -> Verdict:

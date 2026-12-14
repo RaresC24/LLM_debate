@@ -7,7 +7,7 @@ import pytest
 from arena.core.llm import MockBackend
 from arena.core.schemas import Claim, ClaimKind, Side, Turn, VerdictLabel
 from arena.verifier import LLMClaimExtractor, Verifier
-from arena.verifier.fakes import LOCAL, WEB, fake_toolbox
+from arena.verifier.fakes import LOCAL, PAGES, fake_toolbox
 from arena.verifier.nli import DebertaNLI, NLIBaseline, NLIScores, scores_from_probs
 
 SHUTDOWN, FRANCE = LOCAL[1], LOCAL[0]
@@ -103,12 +103,13 @@ def test_the_scores_are_kept_for_traces():
 def test_the_web_is_searched_only_when_the_local_search_finds_nothing():
     nli, _ = baseline(("emissions fell", NLIScores(0.0, 0.0, 1.0)), tools=fake_toolbox(local=[]))
     run = nli.check(claim("Germany's power-sector emissions rose in 2023."))
-    assert [c.tool for c in run.calls] == ["retrieve_evidence", "web_search"]
-    assert run.verdict.label is VerdictLabel.REFUTED_MAJOR and run.verdict.urls == [WEB[0].url]
+    assert [c.tool for c in run.calls] == ["retrieve_evidence", "web_search", "fetch_page"]
+    assert run.verdict.label is VerdictLabel.REFUTED_MAJOR and run.verdict.urls == [PAGES[0].url]
+    assert run.verdict.quotes[0].startswith("Germany's power-sector emissions fell")
 
 
 def test_no_evidence_means_nothing_is_scored():
-    nli, scorer = baseline(tools=fake_toolbox(local=[], web=[]))
+    nli, scorer = baseline(tools=fake_toolbox(local=[], pages=[]))
     run = nli.check(claim("Bananas cost twice as much in Peru as in 2010."))
     assert run.verdict.label is VerdictLabel.UNVERIFIABLE and scorer.calls == []
 

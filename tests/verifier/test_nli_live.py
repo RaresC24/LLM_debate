@@ -39,7 +39,7 @@ def test_live_nli_refutes_with_the_web_passage(scorer):
     run = NLIBaseline(scorer, fake_toolbox(local=[])).check(
         claim("Germany's power-sector emissions rose in 2023."))
     assert run.verdict.label is VerdictLabel.REFUTED_MAJOR
-    assert [c.tool for c in run.calls] == ["retrieve_evidence", "web_search"]
+    assert [c.tool for c in run.calls] == ["retrieve_evidence", "web_search", "fetch_page"]
 
 
 def test_live_nli_does_not_refute_with_unrelated_passages(scorer):

@@ -61,7 +61,9 @@ def _checker(args: argparse.Namespace):
         return FixedPipeline(_backend(args), fake_toolbox(), think=args.think)
     from arena.verifier.agent import ClaimAgent
 
-    return ClaimAgent(_backend(args), fake_toolbox(), max_calls=args.budget, think=args.think)
+    # the CLI plays the orchestrator's part and allows writes, so a cited web page is ingested
+    return ClaimAgent(_backend(args), fake_toolbox(ingest_token="cli"), max_calls=args.budget,
+                      think=args.think)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -114,8 +116,7 @@ def check(args: argparse.Namespace) -> None:
         outcome = "ok" if call.ok else f"error: {call.error}"
         print(f"[{n}] {call.tool} {json.dumps(call.args, ensure_ascii=False)} -> {outcome}")
     print(json.dumps(run.verdict.model_dump(mode="json"), ensure_ascii=False))
-    allowed = args.budget if args.method == "agent" else 2
-    print(f"-- {len(run.calls)} of {allowed} tool calls in {seconds:.1f}s ({args.method})")
+    print(f"-- {len(run.calls)} tool calls in {seconds:.1f}s ({args.method}, route: {run.route})")
 
 
 def verify(args: argparse.Namespace) -> None:
@@ -132,7 +133,7 @@ def verify(args: argparse.Namespace) -> None:
     for claim, run in zip(verifier.last_claims, verifier.last_runs):
         v = run.verdict
         print(f"{claim.claim_id} [{claim.kind.value}, p{claim.priority}] {claim.text}")
-        print(f"   -> {v.label.value} after {len(run.calls)} tool calls: {v.rationale}")
+        print(f"   -> {v.label.value} via {run.route}, {len(run.calls)} tool calls: {v.rationale}")
         for quote, url in zip(v.quotes, v.urls):
             print(f'      "{quote}" {url}')
     print(f"-- {len(verdicts)} verdicts in {seconds:.1f}s ({args.method})")
