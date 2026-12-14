@@ -53,6 +53,16 @@ class AppErrorCode(Enum):
         "A vector store operation failed.",
     )
 
+    # 15000 RAG
+    RAG_INVALID_INPUT = (
+        15000,
+        "The evidence input or retrieval profile could not be used.",
+    )
+    RAG_MODEL_UNAVAILABLE = (
+        15001,
+        "The local embedding or reranking model could not be loaded.",
+    )
+
     def __init__(self, code: int, message: str) -> None:
         """
         :param code: Stable number logs and results refer to

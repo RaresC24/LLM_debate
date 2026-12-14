@@ -1,4 +1,0 @@
-# Optional runtime for local embedding and reranking. Core CI uses test doubles.
-FlagEmbedding==1.3.5
-sentence-transformers>=4.1,<6
-transformers>=4.51,<5
