@@ -1,10 +1,12 @@
-"""Try the verifier by hand:
+"""
 
     python -m arena.verifier extract "France gets 70% of its electricity from nuclear."
     python -m arena.verifier extract --baseline "..."
     python -m arena.verifier check "Germany shut its last three reactors in April 2023."
     python -m arena.verifier check --budget 4 --think "..."
+    python -m arena.verifier check --method fixed "..."     (or --method nli: no language model)
     python -m arena.verifier verify --side CON "Germany shut its reactors in 2023. Shame."
+    python -m arena.verifier verify --method nli "..."
     python -m arena.verifier extract --server lmstudio --model qwen3-8b "..."
 """
 
@@ -39,6 +41,29 @@ def _backend(args: argparse.Namespace):
                          max_tokens=8192 if args.think else 1024)
 
 
+def _checker_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--method", choices=["agent", "fixed", "nli"], default="agent",
+                        help="the agent, or a baseline: the fixed pipeline or NLI (DeBERTa)")
+    _model_options(parser)
+
+
+def _checker(args: argparse.Namespace):
+    """The claim checker for --method, always on the fake tools for now."""
+    from arena.verifier.fakes import fake_toolbox
+
+    if args.method == "nli":
+        from arena.verifier.nli import DebertaNLI, NLIBaseline
+
+        return NLIBaseline(DebertaNLI(), fake_toolbox())
+    if args.method == "fixed":
+        from arena.verifier.fixed import FixedPipeline
+
+        return FixedPipeline(_backend(args), fake_toolbox(), think=args.think)
+    from arena.verifier.agent import ClaimAgent
+
+    return ClaimAgent(_backend(args), fake_toolbox(), max_calls=args.budget, think=args.think)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m arena.verifier")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -47,15 +72,15 @@ def main(argv: list[str] | None = None) -> None:
     ex.add_argument("--side", choices=["PRO", "CON"], default="PRO")
     ex.add_argument("--baseline", action="store_true", help="use the regex baseline, no model")
     _model_options(ex)
-    ck = sub.add_parser("check", help="check one claim with the agent and the fake tools")
+    ck = sub.add_parser("check", help="check one claim with the fake tools")
     ck.add_argument("text")
     ck.add_argument("--budget", type=int, default=MAX_TOOL_CALLS, help="tool calls allowed")
-    _model_options(ck)
+    _checker_options(ck)
     vf = sub.add_parser("verify", help="verify a whole turn: extract the claims, check each one")
     vf.add_argument("text")
     vf.add_argument("--side", choices=["PRO", "CON"], default="PRO")
     vf.add_argument("--budget", type=int, default=MAX_TOOL_CALLS, help="tool calls per claim")
-    _model_options(vf)
+    _checker_options(vf)
     args = parser.parse_args(argv)
     {"extract": extract, "check": check, "verify": verify}[args.command](args)
 
@@ -79,30 +104,28 @@ def extract(args: argparse.Namespace) -> None:
 
 
 def check(args: argparse.Namespace) -> None:
-    from arena.verifier.agent import ClaimAgent
-    from arena.verifier.fakes import fake_toolbox
-
     claim = Claim(claim_id="t1-c1", turn_id="t1", text=args.text, kind=ClaimKind.FACTUAL,
                   priority=1)
-    agent = ClaimAgent(_backend(args), fake_toolbox(), max_calls=args.budget, think=args.think)
+    checker = _checker(args)
     start = time.perf_counter()
-    run = agent.check(claim)
+    run = checker.check(claim)
     seconds = time.perf_counter() - start
     for n, call in enumerate(run.calls, start=1):
         outcome = "ok" if call.ok else f"error: {call.error}"
         print(f"[{n}] {call.tool} {json.dumps(call.args, ensure_ascii=False)} -> {outcome}")
     print(json.dumps(run.verdict.model_dump(mode="json"), ensure_ascii=False))
-    print(f"-- {len(run.calls)} of {args.budget} tool calls in {seconds:.1f}s")
+    allowed = args.budget if args.method == "agent" else 2
+    print(f"-- {len(run.calls)} of {allowed} tool calls in {seconds:.1f}s ({args.method})")
 
 
 def verify(args: argparse.Namespace) -> None:
-    from arena.verifier.fakes import fake_toolbox
-    from arena.verifier.verifier import make_verifier
+    from arena.verifier.verifier import Verifier
 
     turn = Turn(debate_id="cli", turn_id="t1", speaker="A", side=Side(args.side), round=1,
                 text=args.text)
-    verifier = make_verifier(_backend(args), fake_toolbox(), think=args.think,
-                             max_calls=args.budget)
+    extractor = LLMClaimExtractor(_backend(args), think=args.think,
+                                  fallback=RegexClaimExtractor())
+    verifier = Verifier(extractor, _checker(args))
     start = time.perf_counter()
     verdicts = verifier.verify_turn(turn)
     seconds = time.perf_counter() - start
@@ -112,7 +135,7 @@ def verify(args: argparse.Namespace) -> None:
         print(f"   -> {v.label.value} after {len(run.calls)} tool calls: {v.rationale}")
         for quote, url in zip(v.quotes, v.urls):
             print(f'      "{quote}" {url}')
-    print(f"-- {len(verdicts)} verdicts in {seconds:.1f}s")
+    print(f"-- {len(verdicts)} verdicts in {seconds:.1f}s ({args.method})")
 
 
 if __name__ == "__main__":
