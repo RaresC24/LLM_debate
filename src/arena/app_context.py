@@ -6,12 +6,12 @@ from arena.config.logging import get_logger
 from arena.config.settings import AppSettings, WebSettings
 from arena.database.database import Database
 from arena.helper.http_client import HttpClient
+from arena.helper.json_lines_file_helper import JsonLinesFileHelper
 from arena.helper.llm_client import LlmClient
 from arena.services.health import HealthService
 from arena.vector_store.vector_store import VectorStore
 from arena.web.helper.page_extractor import PageExtractor
 from arena.web.helper.public_web_client import PublicWebClient
-from arena.web.helper.research_file_writer import ResearchFileWriter
 from arena.web.mapper.web_page_mapper import WebPageMapper
 from arena.web.mapper.web_search_mapper import WebSearchMapper
 from arena.web.models.search import SearchProviderName
@@ -173,7 +173,7 @@ class AppContext:
             self._llm_client,
             self.build_search_service(),
             self.build_page_service(),
-            ResearchFileWriter(),
+            JsonLinesFileHelper(),
         )
 
     @staticmethod

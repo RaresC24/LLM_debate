@@ -61,7 +61,7 @@ searched and fetched (through the web cache, so `WEB__IS_FROZEN=true` repeats a 
 Each line of the file is one page: the motion id, the sides whose queries found it, the query,
 the provider, the URL, title, text, publication date and fetch time. Pages are kept once per URL
 and once per text; a search or page that fails is logged and skipped, and a run that reads no
-page fails with 13007 and keeps the motion's older file. `data/research/` holds the full text of
+page fails with 13006 and keeps the motion's older file. `data/research/` holds the full text of
 scraped pages, so it is gitignored.
 
 An MCP client starts the server with the command
@@ -111,7 +111,7 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 
 | Block | Feature |
 |---|---|
-| 10000 | generic: internal errors, external requests, model output |
+| 10000 | generic: internal errors, external requests, model output, data files |
 | 11000 | database |
 | 12000 | vector store |
 | 13000 | web research |
@@ -123,6 +123,7 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 10002 | `EXTERNAL_REQUEST_UNAUTHORIZED` | an external service answered 401 |
 | 10003 | `EXTERNAL_SERVICE_UNREACHABLE` | no connection to an external service, for example the model server isn't running |
 | 10004 | `LLM_OUTPUT_INVALID` | the model's answer doesn't have the expected shape, after the retries |
+| 10005 | `DATA_FILE_WRITE_FAILED` | a data file, such as a research file, couldn't be written (a path that isn't writable, a full disk) |
 | 11000 | `DATABASE_UNAVAILABLE` | the database doesn't answer |
 | 11001 | `DATABASE_QUERY_FAILED` | a database operation failed |
 | 12000 | `VECTOR_STORE_UNAVAILABLE` | Qdrant doesn't answer |
@@ -133,6 +134,5 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 13003 | `PAGE_CONTENT_UNSUPPORTED` | the page is neither HTML nor PDF, or over 10 MB |
 | 13004 | `PAGE_TEXT_NOT_FOUND` | the page has no readable text, or the PDF can't be read |
 | 13005 | `WEB_CACHE_MISS_IN_FROZEN_MODE` | frozen mode is on and the web cache has no answer for the search or page |
-| 13006 | `RESEARCH_FILE_WRITE_FAILED` | the research file couldn't be written (a path that isn't writable, a full disk) |
-| 13007 | `RESEARCH_EVIDENCE_NOT_FOUND` | the research read no page for the motion: every search or page fetch failed, or frozen mode had none cached |
-| 13008 | `SEARCH_PROVIDER_NOT_CONFIGURED` | a search named a provider that needs an API key and has none in `WEB__SEARCH_PROVIDERS__<NAME>__API_KEY` |
+| 13006 | `RESEARCH_EVIDENCE_NOT_FOUND` | the research read no page for the motion: every search or page fetch failed, or frozen mode had none cached |
+| 13007 | `SEARCH_PROVIDER_NOT_CONFIGURED` | a search named a provider that needs an API key and has none in `WEB__SEARCH_PROVIDERS__<NAME>__API_KEY` |

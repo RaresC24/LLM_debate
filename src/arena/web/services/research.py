@@ -12,10 +12,10 @@ from arena.config.logging import get_logger
 from arena.config.settings import LlmSettings
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
+from arena.helper.json_lines_file_helper import JsonLinesFileHelper
 from arena.helper.llm_client import LlmClient
 from arena.models.llm import LlmMessageModel, LlmMessageRole
 from arena.models.motion import DebateSide, MotionModel
-from arena.web.helper.research_file_writer import ResearchFileWriter
 from arena.web.helper.source_url_helper import SourceUrlHelper
 from arena.web.models.page import PageModel
 from arena.web.models.research import (
@@ -75,20 +75,20 @@ class ResearchService:
         llm_client: LlmClient,
         search_service: SearchService,
         page_service: PageService,
-        research_file_writer: ResearchFileWriter,
+        json_lines_file_helper: JsonLinesFileHelper,
     ) -> None:
         """
         :param llm_settings: Which model writes the queries
         :param llm_client: Client that asks the model
         :param search_service: Searches the web, through the web cache
         :param page_service: Fetches the pages, through the web cache
-        :param research_file_writer: Writes the research file
+        :param json_lines_file_helper: Writes the research file
         """
         self._llm_settings = llm_settings
         self._llm_client = llm_client
         self._search_service = search_service
         self._page_service = page_service
-        self._research_file_writer = research_file_writer
+        self._json_lines_file_helper = json_lines_file_helper
 
     async def collect_research_evidence(
         self,
@@ -113,7 +113,7 @@ class ResearchService:
         :raises AppException: LLM_OUTPUT_INVALID when the model writes no valid
             queries; EXTERNAL_SERVICE_UNREACHABLE or EXTERNAL_REQUEST_FAILED when
             the model server can't answer; RESEARCH_EVIDENCE_NOT_FOUND when no page
-            could be read; RESEARCH_FILE_WRITE_FAILED when the file can't be written
+            could be read; DATA_FILE_WRITE_FAILED when the file can't be written
         """
         research_tally = _ResearchTally()
         research_queries = await self._find_research_queries(motion_model)
@@ -128,7 +128,7 @@ class ResearchService:
         )
         self._raise_when_no_evidence(motion_model, research_evidence, research_tally)
         research_file = research_file or self.build_research_file(motion_model)
-        await self._research_file_writer.write_research_evidence(
+        await self._json_lines_file_helper.write_json_lines(
             research_file, research_evidence
         )
         return self._build_research_summary(

@@ -69,7 +69,7 @@ class ResearchCommand(Command):
         :raises AppException: LLM_OUTPUT_INVALID when the model writes no valid
             queries; EXTERNAL_SERVICE_UNREACHABLE or EXTERNAL_REQUEST_FAILED when
             the model server can't answer; RESEARCH_EVIDENCE_NOT_FOUND when no page
-            could be read; RESEARCH_FILE_WRITE_FAILED when the file can't be written
+            could be read; DATA_FILE_WRITE_FAILED when the file can't be written
         """
         research_summary = (
             await app_context.build_research_service().collect_research_evidence(

@@ -32,6 +32,10 @@ class AppErrorCode(Enum):
         10004,
         "The model's answer doesn't have the expected shape.",
     )
+    DATA_FILE_WRITE_FAILED = (
+        10005,
+        "A data file couldn't be written.",
+    )
 
     # 11000 database
     DATABASE_UNAVAILABLE = (
@@ -78,16 +82,12 @@ class AppErrorCode(Enum):
         13005,
         "Frozen mode is on and the web cache has no answer for this request.",
     )
-    RESEARCH_FILE_WRITE_FAILED = (
-        13006,
-        "The research file couldn't be written.",
-    )
     RESEARCH_EVIDENCE_NOT_FOUND = (
-        13007,
+        13006,
         "The research couldn't read any page for the motion.",
     )
     SEARCH_PROVIDER_NOT_CONFIGURED = (
-        13008,
+        13007,
         "The search provider has no API key in the settings.",
     )
 

@@ -12,10 +12,10 @@ from arena.config.settings import HttpClientSettings, LlmSettings
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
 from arena.helper.http_client import HttpClient
+from arena.helper.json_lines_file_helper import JsonLinesFileHelper
 from arena.helper.llm_client import LLM_MAX_OUTPUT_ATTEMPTS, LlmClient
 from arena.models.motion import DebateSide, MotionModel
 from arena.web.constants.web_constants import WEB_SEARCH_MAX_QUERY_CHARS
-from arena.web.helper.research_file_writer import ResearchFileWriter
 from arena.web.models.search import SearchResultModel
 from arena.web.services.page import PageService
 from arena.web.services.research import (
@@ -54,7 +54,7 @@ def build_research_service(
     model_answer: Callable[[httpx.Request], httpx.Response],
     search_service_mock: AsyncMock,
     page_service_mock: AsyncMock,
-    research_file_writer_mock: AsyncMock,
+    json_lines_file_helper_mock: AsyncMock,
 ) -> ResearchService:
     http_client = HttpClient(
         HttpClientSettings(), transport=httpx.MockTransport(model_answer)
@@ -67,7 +67,7 @@ def build_research_service(
         LlmClient(llm_settings, http_client),
         search_service_mock,
         page_service_mock,
-        research_file_writer_mock,
+        json_lines_file_helper_mock,
     )
 
 
@@ -115,15 +115,15 @@ class TestResearchService:
         return page_service_mock
 
     @pytest.fixture
-    def research_file_writer_mock(self) -> AsyncMock:
-        return AsyncMock(spec=ResearchFileWriter)
+    def json_lines_file_helper_mock(self) -> AsyncMock:
+        return AsyncMock(spec=JsonLinesFileHelper)
 
     @pytest.mark.asyncio
     async def test_collect_research_evidence_writes_the_pages_the_queries_find(
         self,
         search_service_mock: AsyncMock,
         page_service_mock: AsyncMock,
-        research_file_writer_mock: AsyncMock,
+        json_lines_file_helper_mock: AsyncMock,
     ) -> None:
         sent_requests: list[httpx.Request] = []
         research_service = build_research_service(
@@ -133,13 +133,13 @@ class TestResearchService:
             ),
             search_service_mock,
             page_service_mock,
-            research_file_writer_mock,
+            json_lines_file_helper_mock,
         )
 
         research_summary = await research_service.collect_research_evidence(MOTION)
 
         research_file, research_evidence = (
-            research_file_writer_mock.write_research_evidence.await_args.args
+            json_lines_file_helper_mock.write_json_lines.await_args.args
         )
         assert research_file == Path(
             "data/research/this-house-would-ban-nuclear-power.jsonl"
@@ -178,7 +178,7 @@ class TestResearchService:
         self,
         search_service_mock: AsyncMock,
         page_service_mock: AsyncMock,
-        research_file_writer_mock: AsyncMock,
+        json_lines_file_helper_mock: AsyncMock,
     ) -> None:
         sent_requests: list[httpx.Request] = []
         research_service = build_research_service(
@@ -188,7 +188,7 @@ class TestResearchService:
             ),
             search_service_mock,
             page_service_mock,
-            research_file_writer_mock,
+            json_lines_file_helper_mock,
         )
 
         await research_service.collect_research_evidence(MOTION)
@@ -210,7 +210,7 @@ class TestResearchService:
         self,
         search_service_mock: AsyncMock,
         page_service_mock: AsyncMock,
-        research_file_writer_mock: AsyncMock,
+        json_lines_file_helper_mock: AsyncMock,
     ) -> None:
         async def fail_the_con_search(
             query: str, result_count: int, search_provider_names: object
@@ -235,7 +235,7 @@ class TestResearchService:
             ),
             search_service_mock,
             page_service_mock,
-            research_file_writer_mock,
+            json_lines_file_helper_mock,
         )
 
         research_summary = await research_service.collect_research_evidence(
@@ -266,7 +266,7 @@ class TestResearchService:
         self,
         search_service_mock: AsyncMock,
         page_service_mock: AsyncMock,
-        research_file_writer_mock: AsyncMock,
+        json_lines_file_helper_mock: AsyncMock,
         model_answer: dict[str, Any] | str,
     ) -> None:
         sent_requests: list[httpx.Request] = []
@@ -274,7 +274,7 @@ class TestResearchService:
             build_model_answer(model_answer, sent_requests),
             search_service_mock,
             page_service_mock,
-            research_file_writer_mock,
+            json_lines_file_helper_mock,
         )
 
         with pytest.raises(AppException) as error:
@@ -283,7 +283,7 @@ class TestResearchService:
         assert error.value.error_code is AppErrorCode.LLM_OUTPUT_INVALID
         assert len(sent_requests) == LLM_MAX_OUTPUT_ATTEMPTS
         search_service_mock.find_search_results.assert_not_awaited()
-        research_file_writer_mock.write_research_evidence.assert_not_awaited()
+        json_lines_file_helper_mock.write_json_lines.assert_not_awaited()
 
     @pytest.mark.parametrize(
         ("motion_text", "research_file"),
@@ -316,7 +316,7 @@ class TestResearchService:
         self,
         search_service_mock: AsyncMock,
         page_service_mock: AsyncMock,
-        research_file_writer_mock: AsyncMock,
+        json_lines_file_helper_mock: AsyncMock,
     ) -> None:
         search_service_mock.find_search_results.side_effect = lambda query, *_: (
             [build_search_result("https://a.test/report")]
@@ -329,13 +329,13 @@ class TestResearchService:
             ),
             search_service_mock,
             page_service_mock,
-            research_file_writer_mock,
+            json_lines_file_helper_mock,
         )
 
         await research_service.collect_research_evidence(MOTION)
 
         (research_evidence_model,) = (
-            research_file_writer_mock.write_research_evidence.await_args.args[1]
+            json_lines_file_helper_mock.write_json_lines.await_args.args[1]
         )
         assert research_evidence_model.source_url == "https://a.test/report"
         assert research_evidence_model.debate_sides == [DebateSide.PRO, DebateSide.CON]
@@ -346,7 +346,7 @@ class TestResearchService:
         self,
         search_service_mock: AsyncMock,
         page_service_mock: AsyncMock,
-        research_file_writer_mock: AsyncMock,
+        json_lines_file_helper_mock: AsyncMock,
     ) -> None:
         source_urls = [f"https://site{number}.test/page" for number in range(10)]
         search_service_mock.find_search_results.side_effect = lambda *_: [
@@ -371,7 +371,7 @@ class TestResearchService:
             ),
             search_service_mock,
             page_service_mock,
-            research_file_writer_mock,
+            json_lines_file_helper_mock,
         )
 
         research_summary = await research_service.collect_research_evidence(MOTION)
@@ -384,7 +384,7 @@ class TestResearchService:
         self,
         search_service_mock: AsyncMock,
         page_service_mock: AsyncMock,
-        research_file_writer_mock: AsyncMock,
+        json_lines_file_helper_mock: AsyncMock,
     ) -> None:
         sent_requests: list[httpx.Request] = []
         research_service = build_research_service(
@@ -394,7 +394,7 @@ class TestResearchService:
             ),
             search_service_mock,
             page_service_mock,
-            research_file_writer_mock,
+            json_lines_file_helper_mock,
         )
 
         await research_service.collect_research_evidence(
@@ -411,7 +411,7 @@ class TestResearchService:
         self,
         search_service_mock: AsyncMock,
         page_service_mock: AsyncMock,
-        research_file_writer_mock: AsyncMock,
+        json_lines_file_helper_mock: AsyncMock,
     ) -> None:
         page_service_mock.fetch_page.side_effect = AppException(
             AppErrorCode.WEB_CACHE_MISS_IN_FROZEN_MODE
@@ -422,7 +422,7 @@ class TestResearchService:
             ),
             search_service_mock,
             page_service_mock,
-            research_file_writer_mock,
+            json_lines_file_helper_mock,
         )
 
         with pytest.raises(AppException) as error:
@@ -430,17 +430,17 @@ class TestResearchService:
 
         assert error.value.error_code is AppErrorCode.RESEARCH_EVIDENCE_NOT_FOUND
         assert error.value.details == [{"motion_id": str(MOTION.motion_id)}]
-        research_file_writer_mock.write_research_evidence.assert_not_awaited()
+        json_lines_file_helper_mock.write_json_lines.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_collect_research_evidence_raises_when_the_file_cannot_be_written(
         self,
         search_service_mock: AsyncMock,
         page_service_mock: AsyncMock,
-        research_file_writer_mock: AsyncMock,
+        json_lines_file_helper_mock: AsyncMock,
     ) -> None:
-        research_file_writer_mock.write_research_evidence.side_effect = AppException(
-            AppErrorCode.RESEARCH_FILE_WRITE_FAILED
+        json_lines_file_helper_mock.write_json_lines.side_effect = AppException(
+            AppErrorCode.DATA_FILE_WRITE_FAILED
         )
         research_service = build_research_service(
             build_model_answer(
@@ -448,10 +448,10 @@ class TestResearchService:
             ),
             search_service_mock,
             page_service_mock,
-            research_file_writer_mock,
+            json_lines_file_helper_mock,
         )
 
         with pytest.raises(AppException) as error:
             await research_service.collect_research_evidence(MOTION)
 
-        assert error.value.error_code is AppErrorCode.RESEARCH_FILE_WRITE_FAILED
+        assert error.value.error_code is AppErrorCode.DATA_FILE_WRITE_FAILED
