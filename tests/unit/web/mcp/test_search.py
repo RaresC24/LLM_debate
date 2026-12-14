@@ -7,9 +7,9 @@ from mcp.types import TextContent
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
 from arena.mcp.server import DebateToolsServer
+from arena.web.constants.web_constants import WEB_SEARCH_MAX_QUERY_CHARS
 from arena.web.mcp.search import (
     WEB_SEARCH_DEFAULT_RESULT_COUNT,
-    WEB_SEARCH_MAX_QUERY_CHARS,
     WEB_SEARCH_MAX_RESULT_COUNT,
 )
 from arena.web.services.search import SearchService

@@ -4,12 +4,12 @@ from mcp.server.mcpserver import Context
 from pydantic import Field
 
 from arena.app_context import AppContext
+from arena.web.constants.web_constants import WEB_SEARCH_MAX_QUERY_CHARS
 from arena.web.models.search import WebSearchResponseModel
 
 # An agent reads every result it asks for; more than this crowds its context.
 WEB_SEARCH_MAX_RESULT_COUNT = 10
 WEB_SEARCH_DEFAULT_RESULT_COUNT = 5
-WEB_SEARCH_MAX_QUERY_CHARS = 400
 
 
 async def web_search(
