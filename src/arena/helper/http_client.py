@@ -22,8 +22,6 @@ HTTP_RETRY_BACKOFF_SECONDS = 2.0
 HTTP_UNREACHABLE_ERRORS = (httpx.ConnectError, httpx.ConnectTimeout)
 # InvalidURL (e.g. a misconfigured base URL) is not an HTTPError.
 HTTP_REQUEST_ERRORS = (httpx.HTTPError, httpx.InvalidURL)
-# Enough of an error body to see why a request failed, without logging a document.
-HTTP_ERROR_BODY_LOG_LENGTH = 500
 
 
 class HttpClient:
@@ -237,11 +235,11 @@ class HttpClient:
         if response.is_success or response.status_code in accepted_status_codes:
             return
         logger.error(
-            "Request {} {} answered {}: {}",
+            "Request {} {} answered {} with {} bytes",
             http_method.value,
             url,
             response.status_code,
-            response.text[:HTTP_ERROR_BODY_LOG_LENGTH],
+            len(response.content),
         )
         error_code = (
             AppErrorCode.EXTERNAL_REQUEST_UNAUTHORIZED

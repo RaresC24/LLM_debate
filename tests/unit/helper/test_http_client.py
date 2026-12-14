@@ -1,5 +1,5 @@
 from collections.abc import Callable, Iterator
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
@@ -12,6 +12,7 @@ from arena.helper.http_client import HTTP_MAX_ATTEMPTS, HttpClient
 from arena.models.http import HttpMethod
 
 SLEEP_PATH = "arena.helper.http_client.asyncio.sleep"
+LOGGER_PATH = "arena.helper.http_client.logger"
 RESOURCE_URL = "https://api.example.test/resources"
 
 
@@ -108,6 +109,25 @@ class TestHttpClient:
             {"method": "POST", "url": RESOURCE_URL, "status_code": 503}
         ]
         assert len(sent_requests) == 1
+
+    @pytest.mark.asyncio
+    async def test_send_request_logs_the_size_of_a_refused_answer_not_its_body(
+        self,
+    ) -> None:
+        def answer(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(403, text="<html>Just a moment...</html>")
+
+        with (
+            patch(LOGGER_PATH, MagicMock()) as logger_mock,
+            pytest.raises(AppException),
+        ):
+            await build_http_client(answer).send_request(
+                HttpMethod.POST, RESOURCE_URL, json_body={}
+            )
+
+        logger_mock.error.assert_called_once_with(
+            "Request {} {} answered {} with {} bytes", "POST", RESOURCE_URL, 403, 29
+        )
 
     @pytest.mark.asyncio
     async def test_send_request_retries_idempotent_post_until_attempts_run_out(
