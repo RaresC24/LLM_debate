@@ -1,7 +1,7 @@
 from enum import StrEnum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 
 class LlmMessageRole(StrEnum):
@@ -28,8 +28,11 @@ class LlmJsonSchemaModel(BaseModel):
 
     name: str = Field(description="Name of the expected shape")
     json_schema: dict[str, Any] = Field(
-        serialization_alias="schema", description="JSON schema the answer must match"
+        validation_alias=AliasChoices("json_schema", "schema"),
+        serialization_alias="schema",
+        description="JSON schema the answer must match",
     )
+    strict: bool | None = Field(default=None, description="Enforce the schema")
 
 
 class LlmResponseFormatModel(BaseModel):
@@ -56,6 +59,7 @@ class ChatCompletionRequestModel(BaseModel):
     seed: int | None = Field(
         default=None, description="Sampling seed, for an answer that can be repeated"
     )
+    max_tokens: int | None = Field(default=None, gt=0, description="Generation limit")
     response_format: LlmResponseFormatModel | None = Field(
         default=None, description="Shape the answer must have; unset for free text"
     )

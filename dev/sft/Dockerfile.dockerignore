@@ -1,0 +1,12 @@
+**
+!dev/
+!dev/sft/
+!dev/sft/requirements.txt
+!src/
+!src/arena/
+!src/arena/__init__.py
+!src/arena/models/
+!src/arena/models/llm.py
+!src/arena/tuning/
+!src/arena/tuning/**
+src/arena/tuning/**/__pycache__/

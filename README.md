@@ -55,6 +55,11 @@ An MCP client starts the server with the command
 `uv run --directory <path to this repository> python -m arena.main mcp-server`. Logs go to
 stderr, because the protocol uses stdout.
 
+## Debate tools and verifier training
+
+Run the claim extractor, Judge D, and the verifier tools from the repository root. See
+[the Part 6 guide](docs/part6.md) for commands, fixtures, and the optional GPU workflow.
+
 ## Configuration
 
 Settings come from the environment and from `.env`. Variables set in the environment take
