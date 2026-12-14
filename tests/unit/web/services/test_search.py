@@ -16,6 +16,7 @@ from tests.unit.web.web_builders import build_search_result
 WEB_SEARCH_REPOSITORY_PATH = "arena.web.services.search.WebSearchRepository"
 FIND_CACHED_SEARCH = "find_by_provider_name_and_query_and_result_count"
 QUERY = "nuclear energy emissions"
+BOTH_PROVIDERS = [SearchProviderName.DUCKDUCKGO, SearchProviderName.WIKIPEDIA]
 
 
 def build_search_service(
@@ -158,20 +159,71 @@ class TestSearchService:
         assert len(search_results) == 1
 
     @pytest.mark.asyncio
-    async def test_find_search_results_raises_when_a_provider_fails(
+    async def test_find_search_results_raises_the_first_error_when_every_provider_fails(
         self, duckduckgo_provider_mock: AsyncMock, wikipedia_provider_mock: AsyncMock
+    ) -> None:
+        for provider_name, provider_mock in (
+            (SearchProviderName.DUCKDUCKGO, duckduckgo_provider_mock),
+            (SearchProviderName.WIKIPEDIA, wikipedia_provider_mock),
+        ):
+            provider_mock.find_search_results.side_effect = AppException(
+                AppErrorCode.SEARCH_PROVIDER_REQUEST_FAILED,
+                details=[{"provider_name": provider_name.value}],
+            )
+        search_service = build_search_service(
+            duckduckgo_provider_mock, wikipedia_provider_mock
+        )
+
+        with pytest.raises(AppException) as error:
+            await search_service.find_search_results(QUERY, 5, BOTH_PROVIDERS)
+
+        assert error.value.error_code is AppErrorCode.SEARCH_PROVIDER_REQUEST_FAILED
+        assert error.value.details == [{"provider_name": "duckduckgo"}]
+        wikipedia_provider_mock.find_search_results.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_find_search_results_skips_a_failing_provider_when_another_answers(
+        self,
+        duckduckgo_provider_mock: AsyncMock,
+        wikipedia_provider_mock: AsyncMock,
+        web_search_repository_mock: MagicMock,
     ) -> None:
         duckduckgo_provider_mock.find_search_results.side_effect = AppException(
             AppErrorCode.SEARCH_PROVIDER_REQUEST_FAILED
+        )
+        wikipedia_provider_mock.find_search_results.return_value = [
+            build_search_result("https://wiki.test/1")
+        ]
+        search_service = build_search_service(
+            duckduckgo_provider_mock, wikipedia_provider_mock
+        )
+
+        search_results = await search_service.find_search_results(
+            QUERY, 5, BOTH_PROVIDERS
+        )
+
+        assert [result.source_url for result in search_results] == [
+            "https://wiki.test/1"
+        ]
+        (saved_search,) = web_search_repository_mock.save.await_args.args
+        assert saved_search.provider_name == "wikipedia"
+
+    @pytest.mark.asyncio
+    async def test_find_search_results_raises_other_errors_at_once(
+        self, duckduckgo_provider_mock: AsyncMock, wikipedia_provider_mock: AsyncMock
+    ) -> None:
+        duckduckgo_provider_mock.find_search_results.side_effect = AppException(
+            AppErrorCode.DATABASE_QUERY_FAILED
         )
         search_service = build_search_service(
             duckduckgo_provider_mock, wikipedia_provider_mock
         )
 
         with pytest.raises(AppException) as error:
-            await search_service.find_search_results(QUERY, 5)
+            await search_service.find_search_results(QUERY, 5, BOTH_PROVIDERS)
 
-        assert error.value.error_code is AppErrorCode.SEARCH_PROVIDER_REQUEST_FAILED
+        assert error.value.error_code is AppErrorCode.DATABASE_QUERY_FAILED
+        wikipedia_provider_mock.find_search_results.assert_not_awaited()
 
     @pytest.mark.asyncio
     async def test_find_search_results_caches_each_provider_answer(
@@ -239,6 +291,33 @@ class TestSearchService:
 
         assert error.value.error_code is AppErrorCode.WEB_CACHE_MISS_IN_FROZEN_MODE
         assert error.value.details == [{"provider_name": "duckduckgo"}]
+        duckduckgo_provider_mock.find_search_results.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_find_search_results_skips_an_uncached_provider_when_frozen(
+        self,
+        duckduckgo_provider_mock: AsyncMock,
+        wikipedia_provider_mock: AsyncMock,
+        web_search_repository_mock: MagicMock,
+    ) -> None:
+        cached_results = [build_search_result("https://wiki.test/1")]
+        cached_search = WebSearchMapper().build_web_search(
+            SearchProviderName.WIKIPEDIA, QUERY, 5, cached_results
+        )
+        getattr(web_search_repository_mock, FIND_CACHED_SEARCH).side_effect = (
+            lambda provider_name, *_: (
+                cached_search if provider_name == "wikipedia" else None
+            )
+        )
+        search_service = build_search_service(
+            duckduckgo_provider_mock, wikipedia_provider_mock, is_frozen=True
+        )
+
+        search_results = await search_service.find_search_results(
+            QUERY, 5, BOTH_PROVIDERS
+        )
+
+        assert search_results == cached_results
         duckduckgo_provider_mock.find_search_results.assert_not_awaited()
 
     @pytest.mark.asyncio

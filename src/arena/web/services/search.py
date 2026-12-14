@@ -14,6 +14,14 @@ from arena.web.search_providers.search_provider import SearchProvider
 
 logger = get_logger(__name__)
 
+# A provider failing with one of these is skipped while another provider answers.
+SEARCH_SKIPPED_PROVIDER_ERROR_CODES = frozenset(
+    {
+        AppErrorCode.SEARCH_PROVIDER_REQUEST_FAILED,
+        AppErrorCode.WEB_CACHE_MISS_IN_FROZEN_MODE,
+    }
+)
+
 
 class SearchService:
     """
@@ -54,26 +62,28 @@ class SearchService:
         then every provider's second. Results without an http(s) URL, a page already
         listed and, while the blocklist is on, fact-check sites are dropped; titles
         and snippets are trimmed. A provider's cached answer to the same search is
-        used instead of asking it again.
+        used instead of asking it again. A provider that fails, or whose answer
+        isn't cached in frozen mode, is skipped while another one answers, so a
+        frozen rerun skips the providers the online run skipped.
 
         :param query: What to search for
         :param result_count: The most results to return
         :param search_provider_names: Providers to ask, in order; empty asks the
             configured ones
         :return: The results, best first, ranked from 1
-        :raises AppException: SEARCH_PROVIDER_REQUEST_FAILED when a provider can't
-            answer; SEARCH_PROVIDER_NOT_CONFIGURED when a provider that isn't cached
-            needs an API key the settings lack; WEB_CACHE_MISS_IN_FROZEN_MODE when
-            frozen mode is on and a provider's answer isn't cached;
-            DATABASE_QUERY_FAILED when the cache can't be read or written
+        :raises AppException: the first provider's error when every provider
+            fails: SEARCH_PROVIDER_REQUEST_FAILED when it can't answer,
+            WEB_CACHE_MISS_IN_FROZEN_MODE when frozen mode is on and its answer
+            isn't cached; SEARCH_PROVIDER_NOT_CONFIGURED when a provider that isn't
+            cached needs an API key the settings lack; DATABASE_QUERY_FAILED when the
+            cache can't be read or written
         """
         provider_names = (
             search_provider_names or self._web_settings.search_provider_names
         )
-        result_lists = [
-            await self._find_provider_results(provider_name, query, result_count)
-            for provider_name in provider_names
-        ]
+        result_lists = await self._list_provider_results(
+            provider_names, query, result_count
+        )
         search_results = self._merge_search_results(result_lists, result_count)
         logger.debug(
             "Search with {} found {} results",
@@ -81,6 +91,36 @@ class SearchService:
             len(search_results),
         )
         return search_results
+
+    async def _list_provider_results(
+        self,
+        provider_names: Sequence[SearchProviderName],
+        query: str,
+        result_count: int,
+    ) -> list[list[SearchResultModel]]:
+        """
+        Ask each provider in turn, skipping one that fails while another answers.
+
+        :raises AppException: the first skipped provider's error when no provider
+            answered; any other error at once
+        """
+        result_lists: list[list[SearchResultModel]] = []
+        first_error: AppException | None = None
+        for provider_name in provider_names:
+            try:
+                result_lists.append(
+                    await self._find_provider_results(
+                        provider_name, query, result_count
+                    )
+                )
+            except AppException as error:
+                if error.error_code not in SEARCH_SKIPPED_PROVIDER_ERROR_CODES:
+                    raise
+                logger.exception("Skipped {} in a search", provider_name)
+                first_error = first_error or error
+        if first_error is not None and not result_lists:
+            raise first_error
+        return result_lists
 
     async def _find_provider_results(
         self, provider_name: SearchProviderName, query: str, result_count: int
