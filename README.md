@@ -45,7 +45,8 @@ in PowerShell or bash.
 | `make migrate` | `uv run alembic upgrade head` | apply every pending migration |
 | `make downgrade-one` / `make downgrade-all` | `uv run alembic downgrade -1` / `... base` | undo the last migration or every one |
 | `make health` | `uv run python -m arena.main health` | check that the database and Qdrant answer |
-| `make mcp-server` | `uv run python -m arena.main mcp-server` | serve the `debate-tools` MCP server over stdio |
+| `make mcp-server ROLE=verifier` | `uv run python -m arena.main mcp-server --role verifier` | serve the `debate-tools` MCP server over stdio, to a client with that role |
+| `make mint-write-token ARGS="ledger_add d1 t1-c1"` | `uv run python -m arena.main mint-write-token ledger_add d1 t1-c1` | sign a write token, as the orchestrator does |
 | `make mcp-server-http` | `uv run python -m arena.main mcp-server --transport http` | serve it over HTTP at `http://127.0.0.1:8000/mcp`; `--host` and `--port` change where |
 
 `uv run python -m arena.main --help` lists the app's own commands.
@@ -53,10 +54,11 @@ in PowerShell or bash.
 Before pushing, run `make format`, then `make check`. CI runs the same checks.
 
 An MCP client starts the server with the command
-`uv run --directory <path to this repository> python -m arena.main mcp-server`. Logs go to
+`uv run --directory <path to this repository> python -m arena.main mcp-server --role verifier`
+(or `debater`, `judge`). Logs go to
 stderr, because the protocol uses stdout. To let several clients share one server (the
 debaters, the verifier and the judge), run `make mcp-server-http` and connect them to
-`http://127.0.0.1:8000/mcp`.
+`http://127.0.0.1:8000/mcp`, each sending its role in the `X-Debate-Role` header.
 
 ## Debate tools
 
@@ -95,6 +97,31 @@ creates its tables). Each entry holds the claim, the side that made it, the curr
 - **Lookup:** `ledger_lookup` matches the same words, or claims sharing at least 60% of
   their content words, within one debate.
 
+### Roles, write tokens and the audit log
+
+Every client sees every tool, but each call is checked against the caller's role. The
+role comes from the `X-Debate-Role` header over HTTP, or from `--role` for the stdio
+client; the host sets it when it connects, never the model. A connection without a role
+may only call `check_health`.
+
+| Role | Tools |
+|---|---|
+| `debater` | `check_health`, `get_ledger`; also `retrieve_evidence` when `POLICY__GROUNDED_DEBATERS=true` (E8) |
+| `verifier` | every tool |
+| `judge` | `check_health`, `get_ledger` |
+
+**Write tokens.** `ledger_add`, `ledger_update` and `ingest` also need a `write_token`: an
+HMAC the orchestrator signs, with `POLICY__WRITE_TOKEN_SECRET`, for exactly one write
+(the tool plus the debate and claim, or the motion and page). A model never sees the
+secret, so it can't forge a token, even when a web page tells it to. Tokens expire after
+`POLICY__WRITE_TOKEN_TTL_SECONDS`. In code, the orchestrator calls
+`WriteTokenService.mint(tool, scope)`; by hand, `mint-write-token` prints one. Without a
+secret, every write is refused.
+
+**Audit log.** Every write, allowed or failed, and every refused call is appended to the
+`audit_log` table with the caller's role, the tool, what it targeted and its arguments
+(never the token). The database refuses to change or delete a line.
+
 ## Configuration
 
 Settings come from the environment and from `.env`. Variables set in the environment take
@@ -113,6 +140,9 @@ priority. Groups nest with `__`.
 | `LLM__API_KEY` | unset | API key of the model server; unset for local ones |
 | `LLM__TIMEOUT_SECONDS` | `300` | Timeout of one model call |
 | `HTTP_CLIENT__TIMEOUT_SECONDS` | `30` | Default timeout of outbound requests |
+| `POLICY__WRITE_TOKEN_SECRET` | unset | Secret the orchestrator and the server sign write tokens with; unset refuses every write |
+| `POLICY__WRITE_TOKEN_TTL_SECONDS` | `600` | How long a write token stays valid |
+| `POLICY__GROUNDED_DEBATERS` | `false` | Let debaters call `retrieve_evidence` (E8) |
 
 ## Errors
 
@@ -127,6 +157,7 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 12000 | vector store |
 | 13000 | debate tools |
 | 14000 | claim ledger |
+| 15000 | access policy |
 
 | Code | Name | When |
 |---|---|---|
@@ -144,3 +175,6 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 14001 | `LEDGER_ENTRY_EXISTS` | an add names a claim the ledger already has |
 | 14002 | `LEDGER_IDEMPOTENCY_KEY_REUSED` | an idempotency key comes back with a different write |
 | 14003 | `LEDGER_UPDATE_EMPTY` | an update changes neither the verdict nor the status |
+| 15000 | `TOOL_NOT_ALLOWED` | the caller's role may not call the tool |
+| 15001 | `ROLE_UNKNOWN` | the connection names no role, or an unknown one |
+| 15002 | `WRITE_TOKEN_INVALID` | a write's token is missing, expired, or signed for another write |

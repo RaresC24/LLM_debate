@@ -82,6 +82,23 @@ class HttpClientSettings(BaseModel):
     )
 
 
+class PolicySettings(BaseModel):
+    """Who may call which debate tool, and how writes are signed."""
+
+    write_token_secret: SecretStr | None = Field(
+        default=None,
+        description="Secret the orchestrator and the server sign write tokens with; "
+        "unset refuses every write",
+    )
+    write_token_ttl_seconds: int = Field(
+        default=600, gt=0, description="How long a write token stays valid"
+    )
+    grounded_debaters: bool = Field(
+        default=False,
+        description="Let debaters call retrieve_evidence (the E8 setting)",
+    )
+
+
 class AppSettings(BaseSettings):
     """
     Every setting of the app, read from the environment and `.env`.
@@ -112,6 +129,9 @@ class AppSettings(BaseSettings):
     llm: LlmSettings = Field(default_factory=LlmSettings, description="Model server")
     http_client: HttpClientSettings = Field(
         default_factory=HttpClientSettings, description="Outbound HTTP requests"
+    )
+    policy: PolicySettings = Field(
+        default_factory=PolicySettings, description="Tool permissions and write tokens"
     )
 
 

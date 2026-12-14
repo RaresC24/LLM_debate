@@ -11,6 +11,10 @@ Url = Annotated[
     str,
     Field(pattern=r"^https?://\S+$", description="Address of the page, http(s) only"),
 ]
+WriteToken = Annotated[
+    str,
+    Field(description="Token the orchestrator signed for exactly this write"),
+]
 
 
 async def web_search(
@@ -47,6 +51,7 @@ async def ingest(
         str, Field(min_length=1, description="Motion whose evidence the page joins")
     ],
     context: Context[AppContext],
+    write_token: WriteToken = "",
 ) -> IngestResponseModel:
     """
     Add a page to this motion's local evidence, so later searches find it.

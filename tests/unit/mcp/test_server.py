@@ -3,17 +3,22 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from mcp import Client
 from mcp.types import TextContent
+from pydantic import SecretStr
 
 from arena.database.database import Database
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
 from arena.mcp.server import DebateToolsServer
 from arena.models.health import HealthResponseModel
+from arena.models.policy import AgentRole
+from arena.services.access_policy import AccessPolicy
+from arena.services.audit_log import AuditLogService
 from arena.services.fake_debate_tools import (
     FAKE_MOTION_ID,
     build_fake_debate_tool_backends,
 )
 from arena.services.ledger import LedgerService
+from arena.services.write_token import WriteTokenService
 
 CHECK_HEALTH_TOOL = "check_health"
 DEBATE_TOOL_NAMES = {
@@ -30,6 +35,29 @@ DEBATE_TOOL_NAMES = {
     "get_ledger",
 }
 GERMANY_EMISSIONS_URL = "https://example.org/web/germany-emissions-2023"
+WRITE_TOKEN_SERVICE = WriteTokenService(SecretStr("test-secret"), ttl_seconds=600)
+
+
+def build_debate_tools_server(
+    migrated_database: Database,
+    health_service_mock: AsyncMock | None = None,
+    default_role: AgentRole | None = AgentRole.VERIFIER,
+) -> DebateToolsServer:
+    """A server over the fakes and a real migrated database, with a test secret."""
+    app_context_mock = MagicMock()
+    app_context_mock.build_health_service.return_value = health_service_mock
+    app_context_mock.debate_tool_backends = build_fake_debate_tool_backends()
+    app_context_mock.build_ledger_service.side_effect = lambda: LedgerService(
+        migrated_database
+    )
+    app_context_mock.build_access_policy.side_effect = lambda: AccessPolicy(
+        grounded_debaters=False
+    )
+    app_context_mock.build_write_token_service.return_value = WRITE_TOKEN_SERVICE
+    app_context_mock.build_audit_log_service.side_effect = lambda: AuditLogService(
+        migrated_database
+    )
+    return DebateToolsServer(app_context_mock, default_role)
 
 
 class TestDebateToolsServer:
@@ -45,13 +73,7 @@ class TestDebateToolsServer:
     def debate_tools_server(
         self, health_service_mock: AsyncMock, migrated_database: Database
     ) -> DebateToolsServer:
-        app_context_mock = MagicMock()
-        app_context_mock.build_ledger_service.side_effect = lambda: LedgerService(
-            migrated_database
-        )
-        app_context_mock.build_health_service.return_value = health_service_mock
-        app_context_mock.debate_tool_backends = build_fake_debate_tool_backends()
-        return DebateToolsServer(app_context_mock)
+        return build_debate_tools_server(migrated_database, health_service_mock)
 
     @staticmethod
     def _get_text(content: list[object]) -> str:
@@ -187,7 +209,14 @@ class TestDebateToolsServer:
             url = search_result.structured_content["result"][0]["url"]
             page_result = await client.call_tool("fetch_page", {"url": url})
             ingest_result = await client.call_tool(
-                "ingest", {"url": url, "motion_id": FAKE_MOTION_ID}
+                "ingest",
+                {
+                    "url": url,
+                    "motion_id": FAKE_MOTION_ID,
+                    "write_token": WRITE_TOKEN_SERVICE.mint(
+                        "ingest", (FAKE_MOTION_ID, url)
+                    ),
+                },
             )
             after_ingest = await client.call_tool(
                 "retrieve_evidence", {"query": query, "motion_id": FAKE_MOTION_ID}
@@ -273,6 +302,9 @@ class TestDebateToolsServer:
                         "rationale": "About 65%, not 80%.",
                     },
                     "idempotency_key": "add-d1-t1-c1",
+                    "write_token": WRITE_TOKEN_SERVICE.mint(
+                        "ledger_add", ("d1", "t1-c1")
+                    ),
                 },
             )
             lookup_result = await client.call_tool(
@@ -286,6 +318,9 @@ class TestDebateToolsServer:
                     "status": "retracted",
                     "reason": "PRO retracted it",
                     "idempotency_key": "retract-d1-t1-c1",
+                    "write_token": WRITE_TOKEN_SERVICE.mint(
+                        "ledger_update", ("d1", "t1-c1")
+                    ),
                 },
             )
             ledger_result = await client.call_tool(
@@ -319,6 +354,9 @@ class TestDebateToolsServer:
                     "status": "retracted",
                     "reason": "PRO retracted it",
                     "idempotency_key": "retract-missing",
+                    "write_token": WRITE_TOKEN_SERVICE.mint(
+                        "ledger_update", ("d1", "missing")
+                    ),
                 },
             )
 

@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from arena.database.database import Database
 from tests.unit.conftest import downgrade_to_base
 
-LEDGER_TABLES = {"ledger_entries", "ledger_revisions"}
+MIGRATED_TABLES = {"ledger_entries", "ledger_revisions", "audit_log"}
 
 
 async def list_tables(database: Database) -> set[str]:
@@ -38,10 +38,10 @@ async def add_ledger_entry(database: Database) -> None:
 
 class TestMigrations:
     @pytest.mark.asyncio
-    async def test_upgrade_creates_the_ledger_tables(
+    async def test_upgrade_creates_every_table(
         self, migrated_database: Database
     ) -> None:
-        assert await list_tables(migrated_database) == LEDGER_TABLES
+        assert await list_tables(migrated_database) == MIGRATED_TABLES
 
     @pytest.mark.asyncio
     async def test_downgrade_removes_everything_upgrade_created(

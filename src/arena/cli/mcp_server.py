@@ -5,6 +5,7 @@ from arena.app_context import AppContext
 from arena.cli.command import Command
 from arena.config.logging import get_logger
 from arena.mcp.server import MCP_HTTP_PATH, DebateToolsServer
+from arena.models.policy import AgentRole
 
 logger = get_logger(__name__)
 
@@ -34,7 +35,7 @@ class McpServerCommand(Command):
 
     def add_arguments(self, argument_parser: ArgumentParser) -> None:
         """
-        Take the transport and, for HTTP, where to listen.
+        Take the transport, where to listen for HTTP, and the default role.
 
         :param argument_parser: The command's parser
         """
@@ -57,15 +58,24 @@ class McpServerCommand(Command):
             default=MCP_DEFAULT_PORT,
             help=f"HTTP only: port to listen on (default: {MCP_DEFAULT_PORT})",
         )
+        argument_parser.add_argument(
+            "--role",
+            type=AgentRole,
+            choices=list(AgentRole),
+            default=None,
+            help="role of a client that names none: the stdio client, or an HTTP "
+            "client without the X-Debate-Role header (default: none, so only "
+            "check_health is allowed)",
+        )
 
     async def execute(self, app_context: AppContext, arguments: Namespace) -> None:
         """
         Serve the tools until the client disconnects or the process is stopped.
 
         :param app_context: Open context whose services the tools call
-        :param arguments: The parsed arguments: transport, host and port
+        :param arguments: The parsed arguments: transport, host, port and role
         """
-        debate_tools_server = DebateToolsServer(app_context)
+        debate_tools_server = DebateToolsServer(app_context, arguments.role)
         if arguments.transport is McpTransport.HTTP:
             logger.info(
                 "Serving the debate tools at http://{}:{}{}",

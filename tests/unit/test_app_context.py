@@ -7,9 +7,12 @@ import pytest
 
 from arena.app_context import AppContext
 from arena.config.settings import AppSettings
+from arena.services.access_policy import AccessPolicy
+from arena.services.audit_log import AuditLogService
 from arena.services.debate_tools import DebateToolBackends
 from arena.services.health import HealthService
 from arena.services.ledger import LedgerService
+from arena.services.write_token import WriteTokenService
 
 APP_CONTEXT_MODULE = "arena.app_context"
 CLOSED_CLASS_NAMES = ("Database", "VectorStore", "HttpClient")
@@ -79,3 +82,14 @@ class TestAppContext:
     ) -> None:
         async with AppContext.open(AppSettings()) as app_context:
             assert isinstance(app_context.build_ledger_service(), LedgerService)
+
+    @pytest.mark.asyncio
+    async def test_build_policy_services_return_their_services(
+        self, class_mocks: dict[str, MagicMock]
+    ) -> None:
+        async with AppContext.open(AppSettings()) as app_context:
+            assert isinstance(app_context.build_access_policy(), AccessPolicy)
+            assert isinstance(
+                app_context.build_write_token_service(), WriteTokenService
+            )
+            assert isinstance(app_context.build_audit_log_service(), AuditLogService)

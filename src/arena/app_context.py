@@ -7,10 +7,13 @@ from arena.config.settings import AppSettings
 from arena.database.database import Database
 from arena.helper.http_client import HttpClient
 from arena.helper.llm_client import LlmClient
+from arena.services.access_policy import AccessPolicy
+from arena.services.audit_log import AuditLogService
 from arena.services.debate_tools import DebateToolBackends
 from arena.services.fake_debate_tools import build_fake_debate_tool_backends
 from arena.services.health import HealthService
 from arena.services.ledger import LedgerService
+from arena.services.write_token import WriteTokenService
 from arena.vector_store.vector_store import VectorStore
 
 logger = get_logger(__name__)
@@ -109,3 +112,30 @@ class AppContext:
         :return: A ledger service over this context's database
         """
         return LedgerService(self._database)
+
+    def build_access_policy(self) -> AccessPolicy:
+        """
+        Build the policy that says which role may call which tool.
+
+        :return: The policy for this context's settings
+        """
+        return AccessPolicy(self._app_settings.policy.grounded_debaters)
+
+    def build_write_token_service(self) -> WriteTokenService:
+        """
+        Build the service that signs and checks write tokens.
+
+        :return: A write-token service with this context's secret
+        """
+        return WriteTokenService(
+            self._app_settings.policy.write_token_secret,
+            self._app_settings.policy.write_token_ttl_seconds,
+        )
+
+    def build_audit_log_service(self) -> AuditLogService:
+        """
+        Build the service that appends to the audit log.
+
+        :return: An audit log service over this context's database
+        """
+        return AuditLogService(self._database)

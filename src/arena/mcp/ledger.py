@@ -24,6 +24,11 @@ IdempotencyKey = Annotated[
     ),
 ]
 
+WriteToken = Annotated[
+    str,
+    Field(description="Token the orchestrator signed for exactly this write"),
+]
+
 
 async def ledger_lookup(
     debate_id: DebateId,
@@ -53,6 +58,7 @@ async def ledger_add(
     verdict: Annotated[VerdictModel, Field(description="Your verdict on the claim")],
     idempotency_key: IdempotencyKey,
     context: Context[AppContext],
+    write_token: WriteToken = "",
 ) -> LedgerEntryModel:
     """
     Record your verdict on a claim checked for the first time.
@@ -87,6 +93,7 @@ async def ledger_update(
         LedgerStatus | None,
         Field(description="The new status; leave out to keep the current one"),
     ] = None,
+    write_token: WriteToken = "",
 ) -> LedgerEntryModel:
     """
     Change a recorded claim: a new verdict after a recheck, or a new status when the

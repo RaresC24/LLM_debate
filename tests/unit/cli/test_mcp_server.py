@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from arena.cli.mcp_server import McpServerCommand, McpTransport
+from arena.models.policy import AgentRole
 
 DEBATE_TOOLS_SERVER_PATH = "arena.cli.mcp_server.DebateToolsServer"
 
@@ -21,6 +22,7 @@ class TestMcpServerCommand:
         assert parsed_arguments.transport is McpTransport.STDIO
         assert parsed_arguments.host == "127.0.0.1"
         assert parsed_arguments.port == 8000
+        assert parsed_arguments.role is None
 
     @pytest.mark.asyncio
     async def test_execute_serves_the_tools_over_stdio(self) -> None:
@@ -30,7 +32,7 @@ class TestMcpServerCommand:
             debate_tools_server_class_mock.return_value.serve_stdio = AsyncMock()
             await McpServerCommand().execute(app_context_mock, self._parse([]))
 
-        debate_tools_server_class_mock.assert_called_once_with(app_context_mock)
+        debate_tools_server_class_mock.assert_called_once_with(app_context_mock, None)
         debate_tools_server_class_mock.return_value.serve_stdio.assert_awaited_once()
 
     @pytest.mark.asyncio
@@ -45,3 +47,17 @@ class TestMcpServerCommand:
 
         debate_tools_server.serve_http.assert_awaited_once_with("127.0.0.1", 9100)
         debate_tools_server.serve_stdio.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_execute_gives_the_server_the_default_role(self) -> None:
+        app_context_mock = MagicMock()
+
+        with patch(DEBATE_TOOLS_SERVER_PATH) as debate_tools_server_class_mock:
+            debate_tools_server_class_mock.return_value.serve_stdio = AsyncMock()
+            await McpServerCommand().execute(
+                app_context_mock, self._parse(["--role", "verifier"])
+            )
+
+        debate_tools_server_class_mock.assert_called_once_with(
+            app_context_mock, AgentRole.VERIFIER
+        )

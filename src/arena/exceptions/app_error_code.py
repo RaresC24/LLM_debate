@@ -77,6 +77,20 @@ class AppErrorCode(Enum):
         "A ledger update must change the verdict or the status.",
     )
 
+    # 15000 access policy
+    TOOL_NOT_ALLOWED = (
+        15000,
+        "This role may not use this tool.",
+    )
+    ROLE_UNKNOWN = (
+        15001,
+        "The connection's role is missing or unknown.",
+    )
+    WRITE_TOKEN_INVALID = (
+        15002,
+        "The write token is missing, expired or not valid for this write.",
+    )
+
     def __init__(self, code: int, message: str) -> None:
         """
         :param code: Stable number logs and results refer to
