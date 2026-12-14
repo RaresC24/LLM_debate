@@ -2,8 +2,7 @@ from typing import Protocol
 
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
-from arena.models.ledger import DebateSide
-from arena.models.transcript import DebateTurnModel, TranscriptModel
+from arena.models.ledger import DebateSide, DebateTurnModel, TranscriptModel
 
 FAKE_DEBATE_ID = "demo-debate"
 FAKE_TRANSCRIPT = TranscriptModel(

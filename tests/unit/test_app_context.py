@@ -7,7 +7,7 @@ import pytest
 
 from arena.app_context import AppContext
 from arena.config.settings import AppSettings, GuardrailSettings, TelemetrySettings
-from arena.models.guardrail import GuardrailBackend
+from arena.models.safety import GuardrailBackend
 from arena.services.access_policy import AccessPolicy
 from arena.services.audit_log import AuditLogService
 from arena.services.health import HealthService

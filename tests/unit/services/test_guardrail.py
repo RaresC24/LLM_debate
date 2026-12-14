@@ -6,7 +6,7 @@ import pytest
 
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
-from arena.models.guardrail import GuardrailBackend, ToxicityResultModel
+from arena.models.safety import GuardrailBackend, ToxicityResultModel
 from arena.services.guardrail import (
     DetoxifyToxicityClassifier,
     FakeToxicityClassifier,

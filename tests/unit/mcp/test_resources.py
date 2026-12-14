@@ -7,7 +7,7 @@ from mcp.types import TextResourceContents
 from arena.database.database import Database
 from arena.mcp.resources import build_anonymous_speaker_labels
 from arena.models.ledger import DebateSide
-from arena.models.policy import AgentRole, AuditOutcome
+from arena.models.safety import AgentRole, AuditOutcome
 from arena.services.audit_log import AuditLogService
 from arena.services.transcript import FAKE_DEBATE_ID
 from tests.unit.mcp.test_server import WRITE_TOKEN_SERVICE, build_debate_tools_server

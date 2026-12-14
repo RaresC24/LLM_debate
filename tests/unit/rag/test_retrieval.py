@@ -12,7 +12,7 @@ from arena.cli.app import CommandLineApp
 from arena.config.settings import AppSettings, VectorStoreSettings, get_settings
 from arena.helper.llm_client import LlmClient
 from arena.mcp.server import DebateToolsServer
-from arena.models.policy import AgentRole
+from arena.models.safety import AgentRole
 from arena.rag.chunking import chunk_spans
 from arena.rag.constants import VECTOR_SIZE
 from arena.rag.embeddings import WORD, Embedding, sparse_vector

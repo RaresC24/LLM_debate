@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 
 from arena.database.database import Database
 from arena.models.ledger import VerdictLabel, VerdictModel
-from arena.models.policy import AgentRole, AuditOutcome
+from arena.models.safety import AgentRole, AuditOutcome
 from arena.services.audit_log import AuditLogService
 
 

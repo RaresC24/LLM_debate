@@ -3,7 +3,7 @@ from typing import Any
 
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
-from arena.models.policy import AgentRole
+from arena.models.safety import AgentRole
 
 READ_ONLY_TOOLS = frozenset({"check_health", "get_ledger"})
 VERIFIER_TOOLS = frozenset(

@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from arena.cli.mcp_server import McpServerCommand, McpTransport
-from arena.models.policy import AgentRole
+from arena.models.safety import AgentRole
 
 DEBATE_TOOLS_SERVER_PATH = "arena.cli.mcp_server.DebateToolsServer"
 

@@ -12,7 +12,7 @@ from arena.database.database import Database
 from arena.helper.http_client import HttpClient
 from arena.helper.llm_client import LlmClient
 from arena.helper.telemetry import TraceRecorder
-from arena.models.guardrail import GuardrailBackend
+from arena.models.safety import GuardrailBackend
 from arena.rag.embeddings import LocalEmbedder, LocalReranker
 from arena.rag.ingest import Ingestion
 from arena.rag.retrieve import Retrieval

@@ -3,7 +3,7 @@ from mcp import Client
 from mcp.types import TextContent
 
 from arena.database.database import Database
-from arena.models.policy import AuditOutcome
+from arena.models.safety import AuditOutcome
 from arena.services.audit_log import AuditLogService
 from tests.unit.mcp.test_server import (
     FRANCE_URL,

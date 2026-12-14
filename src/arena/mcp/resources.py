@@ -6,8 +6,7 @@ from pathlib import Path
 from mcp.server.mcpserver import Context
 
 from arena.app_context import AppContext
-from arena.models.ledger import DebateSide
-from arena.models.transcript import TranscriptModel
+from arena.models.ledger import DebateSide, TranscriptModel
 
 DOCUMENTS_DIRECTORY = Path(__file__).resolve().parents[1] / "documents"
 RUBRIC_FILE_NAME = "rubric_v1.md"

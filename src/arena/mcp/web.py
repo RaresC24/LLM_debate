@@ -7,7 +7,7 @@ from arena.app_context import AppContext
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
 from arena.mcp.rag import DebateIdForQuotes
-from arena.models.evidence import FetchedPageModel
+from arena.models.safety import FetchedPageModel
 from arena.rag.ingest import IngestResult
 from arena.rag.models import Document
 from arena.rag.sources import fetch_document

@@ -10,7 +10,7 @@ from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
 from arena.helper.telemetry import TraceRecorder
 from arena.mcp.server import DebateToolsServer
-from arena.models.policy import AgentRole, AuditOutcome
+from arena.models.safety import AgentRole, AuditOutcome
 from arena.models.telemetry import SpanModel, SpanStatus
 from arena.services.audit_log import AuditLogService
 from tests.unit.mcp.test_server import WRITE_TOKEN_SERVICE, build_debate_tools_server

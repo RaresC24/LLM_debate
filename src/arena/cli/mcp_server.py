@@ -5,7 +5,7 @@ from arena.app_context import AppContext
 from arena.cli.command import Command
 from arena.config.logging import get_logger
 from arena.mcp.server import MCP_HTTP_PATH, DebateToolsServer
-from arena.models.policy import AgentRole
+from arena.models.safety import AgentRole
 
 logger = get_logger(__name__)
 

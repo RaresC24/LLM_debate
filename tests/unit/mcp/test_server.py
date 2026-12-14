@@ -15,7 +15,7 @@ from arena.helper.http_client import HttpClient
 from arena.helper.telemetry import TraceRecorder
 from arena.mcp.server import DebateToolsServer
 from arena.models.health import HealthResponseModel
-from arena.models.policy import AgentRole
+from arena.models.safety import AgentRole
 from arena.rag.ingest import IngestResult
 from arena.rag.models import Corpus, Evidence, SearchRequest, SearchResult
 from arena.services.access_policy import AccessPolicy

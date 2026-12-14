@@ -2,7 +2,7 @@ import pytest
 
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
-from arena.models.policy import AgentRole
+from arena.models.safety import AgentRole
 from arena.services.access_policy import RESOURCES_BY_ROLE, AccessPolicy
 
 ALL_TOOLS = (

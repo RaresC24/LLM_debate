@@ -14,7 +14,7 @@ from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
 from arena.helper.telemetry import OpenSpan
 from arena.mcp import health, ledger, prompts, rag, resources, web
-from arena.models.policy import AgentRole, AuditOutcome
+from arena.models.safety import AgentRole, AuditOutcome
 from arena.models.telemetry import SpanKind
 from arena.services.access_policy import (
     ANONYMISED_TRANSCRIPT_RESOURCE,

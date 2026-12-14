@@ -4,7 +4,7 @@ from functools import lru_cache
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from arena.models.guardrail import GuardrailBackend
+from arena.models.safety import GuardrailBackend
 from arena.rag.settings import RagSettings
 
 

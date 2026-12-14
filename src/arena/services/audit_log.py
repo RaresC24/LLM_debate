@@ -4,9 +4,9 @@ from typing import Any
 from pydantic_core import to_jsonable_python
 
 from arena.database.database import Database
-from arena.models.policy import AgentRole, AuditEntryModel, AuditOutcome
-from arena.repositories.audit_log_repository import AuditLogRepository
-from arena.schemas.audit_log import AuditLogSchema
+from arena.models.safety import AgentRole, AuditEntryModel, AuditOutcome
+from arena.repositories.ledger_repository import AuditLogRepository
+from arena.schemas.ledger import AuditLogSchema
 
 # Never written to the log: a token is a credential, even an expired one.
 AUDIT_REDACTED_ARGUMENTS = frozenset({"write_token"})

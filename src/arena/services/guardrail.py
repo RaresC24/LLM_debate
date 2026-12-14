@@ -7,12 +7,12 @@ from arena.config.logging import get_logger
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
 from arena.helper.llm_client import LlmClient
-from arena.models.guardrail import (
+from arena.models.llm import LlmMessageModel, LlmMessageRole
+from arena.models.safety import (
     GuardrailBackend,
     GuardrailVerdictModel,
     ToxicityResultModel,
 )
-from arena.models.llm import LlmMessageModel, LlmMessageRole
 
 logger = get_logger(__name__)
 
