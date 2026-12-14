@@ -1,5 +1,6 @@
 import json
 from collections.abc import Callable, Iterator
+from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -12,7 +13,9 @@ from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
 from arena.helper.http_client import HttpClient
 from arena.helper.llm_client import LLM_MAX_OUTPUT_ATTEMPTS, LlmClient
+from arena.helper.telemetry import TraceRecorder
 from arena.models.llm import LlmMessageModel, LlmMessageRole
+from arena.models.telemetry import SpanKind, SpanModel, SpanStatus
 
 SLEEP_PATH = "arena.helper.http_client.asyncio.sleep"
 LLM_BASE_URL = "http://models.test/v1/"
@@ -39,11 +42,16 @@ def build_chat_completion(answer_text: str | None) -> dict[str, Any]:
 def build_llm_client(
     handler: Callable[[httpx.Request], httpx.Response],
     api_key: SecretStr | None = None,
+    trace_recorder: TraceRecorder | None = None,
 ) -> LlmClient:
     http_client = HttpClient(
         HttpClientSettings(), transport=httpx.MockTransport(handler)
     )
-    return LlmClient(LlmSettings(base_url=LLM_BASE_URL, api_key=api_key), http_client)
+    return LlmClient(
+        LlmSettings(base_url=LLM_BASE_URL, api_key=api_key),
+        http_client,
+        trace_recorder,
+    )
 
 
 class TestLlmClient:
@@ -183,3 +191,86 @@ class TestLlmClient:
             await build_llm_client(answer).complete(MODEL_NAME, build_llm_messages())
 
         assert error.value.error_code == AppErrorCode.EXTERNAL_SERVICE_UNREACHABLE
+
+    @pytest.mark.asyncio
+    async def test_complete_traces_the_call_with_its_tokens(
+        self, tmp_path: Path
+    ) -> None:
+        trace_path = tmp_path / "trace.jsonl"
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200,
+                json={
+                    **build_chat_completion("Supported."),
+                    "usage": {"prompt_tokens": 42, "completion_tokens": 3},
+                },
+            )
+
+        trace_recorder = TraceRecorder(trace_path)
+        await build_llm_client(answer, trace_recorder=trace_recorder).complete(
+            MODEL_NAME, build_llm_messages()
+        )
+        trace_recorder.close()
+
+        (span,) = [
+            SpanModel.model_validate_json(line)
+            for line in trace_path.read_text().splitlines()
+        ]
+        assert (span.kind, span.name, span.status) == (
+            SpanKind.LLM,
+            MODEL_NAME,
+            SpanStatus.OK,
+        )
+        assert (span.prompt_tokens, span.completion_tokens) == (42, 3)
+
+    @pytest.mark.asyncio
+    async def test_complete_traces_a_failed_call_with_its_error_code(
+        self, tmp_path: Path
+    ) -> None:
+        trace_path = tmp_path / "trace.jsonl"
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json=build_chat_completion(None))
+
+        trace_recorder = TraceRecorder(trace_path)
+        with pytest.raises(AppException):
+            await build_llm_client(answer, trace_recorder=trace_recorder).complete(
+                MODEL_NAME, build_llm_messages()
+            )
+        trace_recorder.close()
+
+        span = SpanModel.model_validate_json(trace_path.read_text())
+        assert (span.status, span.error_code) == (
+            SpanStatus.ERROR,
+            "LLM_OUTPUT_INVALID",
+        )
+
+    @pytest.mark.asyncio
+    async def test_list_models_returns_the_model_names(self) -> None:
+        sent_requests: list[httpx.Request] = []
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            sent_requests.append(request)
+            return httpx.Response(
+                200,
+                json={"object": "list", "data": [{"id": "qwen3:8b"}, {"id": "x"}]},
+            )
+
+        models = await build_llm_client(answer).list_models()
+
+        assert models == ["qwen3:8b", "x"]
+        assert str(sent_requests[0].url) == "http://models.test/v1/models"
+        assert sent_requests[0].method == "GET"
+
+    @pytest.mark.asyncio
+    async def test_list_models_raises_when_the_answer_is_not_a_model_list(
+        self,
+    ) -> None:
+        def answer(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"models": "?"})
+
+        with pytest.raises(AppException) as error:
+            await build_llm_client(answer).list_models()
+
+        assert error.value.error_code == AppErrorCode.EXTERNAL_REQUEST_FAILED

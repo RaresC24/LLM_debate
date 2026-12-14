@@ -8,6 +8,7 @@ from pydantic import SecretStr
 from arena.database.database import Database
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
+from arena.helper.telemetry import TraceRecorder
 from arena.mcp.server import DebateToolsServer
 from arena.models.health import HealthResponseModel
 from arena.models.policy import AgentRole
@@ -43,9 +44,11 @@ def build_debate_tools_server(
     migrated_database: Database,
     health_service_mock: AsyncMock | None = None,
     default_role: AgentRole | None = AgentRole.VERIFIER,
+    trace_recorder: TraceRecorder | None = None,
 ) -> DebateToolsServer:
     """A server over the fakes and a real migrated database, with a test secret."""
     app_context_mock = MagicMock()
+    app_context_mock.trace_recorder = trace_recorder or TraceRecorder(None)
     app_context_mock.build_health_service.return_value = health_service_mock
     app_context_mock.debate_tool_backends = build_fake_debate_tool_backends()
     app_context_mock.source_log = SourceLog()

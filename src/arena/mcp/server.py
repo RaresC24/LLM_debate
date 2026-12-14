@@ -12,8 +12,10 @@ from arena.app_context import AppContext
 from arena.config.logging import get_logger
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
+from arena.helper.telemetry import OpenSpan
 from arena.mcp import claims, evidence, health, ledger, prompts, resources, web
 from arena.models.policy import AgentRole, AuditOutcome
+from arena.models.telemetry import SpanKind
 from arena.services.access_policy import (
     ANONYMISED_TRANSCRIPT_RESOURCE,
     LEDGER_RESOURCE,
@@ -163,8 +165,16 @@ class DebateToolsServer:
 
         @functools.wraps(tool_handler)
         async def handle_tool_call(*args: Any, **kwargs: Any) -> Any:
+            debate_id = kwargs.get("debate_id")
             try:
-                return await self._call_checked(tool_name, tool_handler, args, kwargs)
+                with self._app_context.trace_recorder.span(
+                    SpanKind.TOOL,
+                    tool_name,
+                    debate_id=debate_id if isinstance(debate_id, str) else None,
+                ) as open_span:
+                    return await self._call_checked(
+                        tool_name, tool_handler, args, kwargs, open_span
+                    )
             except AppException as app_exception:
                 raise ToolError(
                     self._build_tool_error_message(
@@ -202,11 +212,15 @@ class DebateToolsServer:
         async def read_checked(*args: Any, **kwargs: Any) -> str:
             role: AgentRole | None = None
             try:
-                role = self._resolve_role(kwargs.get("context"))
-                self._app_context.build_access_policy().check_resource_read(
-                    role, resource_name
-                )
-                return await resource_handler(*args, **kwargs)
+                with self._app_context.trace_recorder.span(
+                    SpanKind.RESOURCE, resource_name, debate_id=kwargs.get("debate_id")
+                ) as open_span:
+                    role = self._resolve_role(kwargs.get("context"))
+                    open_span.role = role.value if role is not None else None
+                    self._app_context.build_access_policy().check_resource_read(
+                        role, resource_name
+                    )
+                    return await resource_handler(*args, **kwargs)
             except AppException as app_exception:
                 if app_exception.error_code in POLICY_ERROR_CODES:
                     await self._audit_quietly(
@@ -236,10 +250,12 @@ class DebateToolsServer:
         tool_handler: Callable[..., Awaitable[Any]],
         args: tuple[Any, ...],
         kwargs: dict[str, Any],
+        open_span: OpenSpan,
     ) -> Any:
         """
         Check the caller's role and, for a write, its token; run the tool; and
-        audit the call when it is a write or was refused.
+        audit the call when it is a write or was refused. The caller's role goes
+        on the call's span.
         """
         access_policy = self._app_context.build_access_policy()
         is_write = access_policy.is_write_tool(tool_name)
@@ -247,6 +263,7 @@ class DebateToolsServer:
         scope = access_policy.write_scope(tool_name, kwargs) if is_write else None
         try:
             role = self._resolve_role(kwargs.get("context"))
+            open_span.role = role.value if role is not None else None
             access_policy.check_tool_call(role, tool_name)
             if scope is not None:
                 self._app_context.build_write_token_service().verify(

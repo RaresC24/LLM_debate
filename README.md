@@ -24,7 +24,7 @@ make sync                    # install dependencies, dev tools included
 cp .env_template.txt .env    # then fill in .env
 make qdrant-up               # start Qdrant on localhost:6333
 make migrate                 # create the SQLite tables
-make health                  # check the database and Qdrant answer
+make health                  # check the database, Qdrant and the model server answer
 ```
 
 ## Commands
@@ -44,10 +44,11 @@ in PowerShell or bash.
 | `make qdrant-up` / `make qdrant-down` | `docker compose -f dev/docker-compose.yaml up -d --wait` / `... down` | start or stop Qdrant; its data volume is kept |
 | `make migrate` | `uv run alembic upgrade head` | apply every pending migration |
 | `make downgrade-one` / `make downgrade-all` | `uv run alembic downgrade -1` / `... base` | undo the last migration or every one |
-| `make health` | `uv run python -m arena.main health` | check that the database and Qdrant answer |
+| `make health` | `uv run python -m arena.main health` | check that the database, Qdrant and the model server answer, and list its models |
 | `make mcp-server ROLE=verifier` | `uv run python -m arena.main mcp-server --role verifier` | serve the `debate-tools` MCP server over stdio, to a client with that role |
 | `make mint-write-token ARGS="ledger_add d1 t1-c1"` | `uv run python -m arena.main mint-write-token ledger_add d1 t1-c1` | sign a write token, as the orchestrator does |
 | `make guardrail-check TEXT="..."` | `uv run python -m arena.main guardrail-check "..."` | run the toxicity guardrail on one text and print the verdict |
+| `make telemetry-report` | `uv run python -m arena.main telemetry-report` | sum the traces into latency, error, token and cost tables; `--json` for JSON |
 | `make mcp-server-http` | `uv run python -m arena.main mcp-server --transport http` | serve it over HTTP at `http://127.0.0.1:8000/mcp`; `--host` and `--port` change where |
 
 `uv run python -m arena.main --help` lists the app's own commands.
@@ -155,6 +156,17 @@ MCP, so no agent can skip it. A flagged turn costs its speaker
 | `detoxify` | the baseline: a small classifier with a score per category (toxicity, insult, threat, ...), flagged from `GUARDRAIL__DETOXIFY_THRESHOLD` | `uv pip install detoxify` (it brings PyTorch) |
 | `guard_model` | a safety model on the model server: Llama Guard 3 (`ollama pull llama-guard3:1b`) or Qwen3Guard, set in `GUARDRAIL__GUARD_MODEL` | Ollama or LM Studio |
 
+### Telemetry
+
+Every tool call, resource read and model call is one line of a JSONL trace in
+`runs/traces/`, one file per process: name, start time, duration, status and error
+code, the caller's role, the debate, and the model's prompt and completion tokens.
+`make telemetry-report` sums them, per tool, resource and model, into calls, errors,
+mean, median and 95th-percentile latency, and tokens, with a cost estimate from
+`TELEMETRY__COST_PER_1K_TOKENS` (0 for local models). For each debate it also gives the
+verifier's tool calls per recorded claim, a metric of E4: searches and lookups, divided
+by the claims added to the ledger.
+
 ### Roles, write tokens and the audit log
 
 Every client sees every tool, but each call is checked against the caller's role. The
@@ -205,6 +217,9 @@ priority. Groups nest with `__`.
 | `GUARDRAIL__GUARD_MODEL` | `llama-guard3:1b` | Model name for `guard_model`: Llama Guard 3 or Qwen3Guard |
 | `GUARDRAIL__DETOXIFY_THRESHOLD` | `0.5` | Score from which `detoxify` flags a turn |
 | `GUARDRAIL__CONDUCT_PENALTY_POINTS` | `2` | Penalty points for a flagged turn |
+| `TELEMETRY__ENABLED` | `true` | Write traces of tool, resource and model calls |
+| `TELEMETRY__TRACE_DIRECTORY` | `runs/traces` | Folder of the trace files, relative to the working folder |
+| `TELEMETRY__COST_PER_1K_TOKENS` | `0` | Price of 1,000 tokens, for the cost estimate |
 
 ## Errors
 

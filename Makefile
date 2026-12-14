@@ -7,7 +7,7 @@ APP := uv run python -m arena.main
 
 .PHONY: help sync format format-check lint lint-fix typecheck test check \
 	qdrant-up qdrant-down migrate downgrade-one downgrade-all health mcp-server \
-	mcp-server-http mint-write-token guardrail-check
+	mcp-server-http mint-write-token guardrail-check telemetry-report
 
 # $(info) prints through make itself, so help needs no grep or awk; `cd .` is a no-op
 # both cmd and sh run as a builtin, so make has a command and prints nothing more.
@@ -25,11 +25,12 @@ help:
 	$(info make migrate        apply every pending migration)
 	$(info make downgrade-one  undo the last migration)
 	$(info make downgrade-all  undo every migration)
-	$(info make health         check that the database and Qdrant answer)
+	$(info make health         check that the database, Qdrant and the model server answer)
 	$(info make mcp-server ROLE=verifier  serve the debate-tools MCP server over stdio)
 	$(info make mcp-server-http  serve it over HTTP at http://127.0.0.1:8000/mcp)
 	$(info make mint-write-token ARGS="ledger_add <debate_id> <claim_id>"  sign a write token)
 	$(info make guardrail-check TEXT="..."  run the toxicity guardrail on one text)
+	$(info make telemetry-report  sum the traces into latency, error, token and cost tables)
 	@cd .
 
 sync:
@@ -87,3 +88,6 @@ mint-write-token:
 
 guardrail-check:
 	@$(APP) guardrail-check "$(TEXT)"
+
+telemetry-report:
+	@$(APP) telemetry-report $(ARGS)

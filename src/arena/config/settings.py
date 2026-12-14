@@ -123,6 +123,22 @@ class GuardrailSettings(BaseModel):
     )
 
 
+class TelemetrySettings(BaseModel):
+    """The JSONL traces of tool, resource and model calls."""
+
+    enabled: bool = Field(default=True, description="Write traces")
+    trace_directory: str = Field(
+        default="runs/traces",
+        min_length=1,
+        description="Folder of the trace files, relative to the working folder",
+    )
+    cost_per_1k_tokens: float = Field(
+        default=0.0,
+        ge=0,
+        description="Price of 1,000 tokens, for the cost estimate; 0 for local models",
+    )
+
+
 class AppSettings(BaseSettings):
     """
     Every setting of the app, read from the environment and `.env`.
@@ -159,6 +175,9 @@ class AppSettings(BaseSettings):
     )
     guardrail: GuardrailSettings = Field(
         default_factory=GuardrailSettings, description="Toxicity guardrail"
+    )
+    telemetry: TelemetrySettings = Field(
+        default_factory=TelemetrySettings, description="Call traces"
     )
 
 

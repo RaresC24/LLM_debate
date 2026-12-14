@@ -12,5 +12,6 @@ os.environ.update(
         "DATABASE__CONNECTION_STRING": "sqlite+aiosqlite:///:memory:",
         "VECTOR_STORE__URL": "http://qdrant.test:6333",
         "LLM__BASE_URL": "http://models.test/v1",
+        "TELEMETRY__ENABLED": "false",
     }
 )

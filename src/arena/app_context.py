@@ -1,5 +1,8 @@
+import os
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Self
 
 from arena.config.logging import get_logger
@@ -7,6 +10,7 @@ from arena.config.settings import AppSettings
 from arena.database.database import Database
 from arena.helper.http_client import HttpClient
 from arena.helper.llm_client import LlmClient
+from arena.helper.telemetry import TraceRecorder
 from arena.models.guardrail import GuardrailBackend
 from arena.services.access_policy import AccessPolicy
 from arena.services.audit_log import AuditLogService
@@ -47,6 +51,7 @@ class AppContext:
         llm_client: LlmClient,
         debate_tool_backends: DebateToolBackends,
         toxicity_classifier: ToxicityClassifier,
+        trace_recorder: TraceRecorder,
     ) -> None:
         """
         :param app_settings: Settings the services are built with
@@ -56,6 +61,7 @@ class AppContext:
         :param llm_client: The one model client
         :param debate_tool_backends: The code behind each debate tool
         :param toxicity_classifier: The guardrail's classifier, kept for its model
+        :param trace_recorder: Where tool, resource and model calls are traced
         """
         self._app_settings = app_settings
         self._database = database
@@ -65,6 +71,7 @@ class AppContext:
         self._debate_tool_backends = debate_tool_backends
         self._toxicity_classifier = toxicity_classifier
         self._source_log = SourceLog()
+        self._trace_recorder = trace_recorder
 
     @classmethod
     @asynccontextmanager
@@ -86,7 +93,9 @@ class AppContext:
             exit_stack.push_async_callback(vector_store.close)
             http_client = HttpClient(app_settings.http_client)
             exit_stack.push_async_callback(http_client.close)
-            llm_client = LlmClient(app_settings.llm, http_client)
+            trace_recorder = TraceRecorder(cls._build_trace_path(app_settings))
+            exit_stack.callback(trace_recorder.close)
+            llm_client = LlmClient(app_settings.llm, http_client, trace_recorder)
             # Fakes until the real search, RAG and claim extraction are merged.
             debate_tool_backends = build_fake_debate_tool_backends()
             logger.info(
@@ -103,8 +112,14 @@ class AppContext:
                 llm_client,
                 debate_tool_backends,
                 cls._build_toxicity_classifier(app_settings, llm_client),
+                trace_recorder,
             )
             logger.info("Shutting down {}", app_settings.app.name)
+
+    @property
+    def trace_recorder(self) -> TraceRecorder:
+        """Where tool, resource and model calls are traced."""
+        return self._trace_recorder
 
     @property
     def source_log(self) -> SourceLog:
@@ -122,7 +137,13 @@ class AppContext:
 
         :return: A health service over this context's stores
         """
-        return HealthService(self._app_settings.app, self._database, self._vector_store)
+        return HealthService(
+            self._app_settings.app,
+            self._database,
+            self._vector_store,
+            self._llm_client,
+            self._app_settings.llm.base_url,
+        )
 
     def build_ledger_service(self) -> LedgerService:
         """
@@ -169,6 +190,17 @@ class AppContext:
             self._toxicity_classifier,
             self._app_settings.guardrail.backend,
             self._app_settings.guardrail.conduct_penalty_points,
+        )
+
+    @staticmethod
+    def _build_trace_path(app_settings: AppSettings) -> Path | None:
+        """One trace file per process, named by its start time; None when off."""
+        if not app_settings.telemetry.enabled:
+            return None
+        started_at = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        return (
+            Path(app_settings.telemetry.trace_directory)
+            / f"trace-{started_at}-{os.getpid()}.jsonl"
         )
 
     @staticmethod

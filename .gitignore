@@ -17,3 +17,6 @@ var/
 .idea/
 .vscode/
 .DS_Store
+
+# Call traces written by the app
+runs/

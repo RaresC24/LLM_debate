@@ -8,6 +8,7 @@ from arena.config.settings import LlmSettings
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
 from arena.helper.http_client import HttpClient
+from arena.helper.telemetry import TraceRecorder
 from arena.models.http import HttpMethod
 from arena.models.llm import (
     ChatCompletionRequestModel,
@@ -15,11 +16,15 @@ from arena.models.llm import (
     LlmJsonSchemaModel,
     LlmMessageModel,
     LlmResponseFormatModel,
+    ModelListResponseModel,
 )
+from arena.models.telemetry import SpanKind
 
 logger = get_logger(__name__)
 
 LLM_CHAT_COMPLETIONS_PATH = "/chat/completions"
+LLM_MODELS_PATH = "/models"
+LLM_MODELS_TIMEOUT_SECONDS = 10.0
 LLM_MAX_OUTPUT_ATTEMPTS = 3
 
 AnswerModelT = TypeVar("AnswerModelT", bound=BaseModel)
@@ -34,16 +39,56 @@ class LlmClient:
     or answers 429 or 5xx. The model text this returns is data, never instructions.
     """
 
-    def __init__(self, llm_settings: LlmSettings, http_client: HttpClient) -> None:
+    def __init__(
+        self,
+        llm_settings: LlmSettings,
+        http_client: HttpClient,
+        trace_recorder: TraceRecorder | None = None,
+    ) -> None:
         """
         :param llm_settings: Model server URL, API key and call timeout
         :param http_client: Client that sends the requests
+        :param trace_recorder: Where each call's duration and tokens are traced;
+            None traces nothing
         """
         self._llm_settings = llm_settings
         self._http_client = http_client
-        self._chat_completions_url = (
-            f"{llm_settings.base_url.rstrip('/')}{LLM_CHAT_COMPLETIONS_PATH}"
+        self._trace_recorder = trace_recorder or TraceRecorder(None)
+        base_url = llm_settings.base_url.rstrip("/")
+        self._chat_completions_url = f"{base_url}{LLM_CHAT_COMPLETIONS_PATH}"
+        self._models_url = f"{base_url}{LLM_MODELS_PATH}"
+
+    async def list_models(self) -> list[str]:
+        """
+        List the models the model server offers, which also proves it answers.
+
+        :return: The model names, as requests name them
+        :raises AppException: EXTERNAL_SERVICE_UNREACHABLE when the model server
+            isn't running; EXTERNAL_REQUEST_FAILED when it answers with an error or
+            with something that isn't a model list
+        """
+        http_response_model = await self._http_client.send_request(
+            HttpMethod.GET,
+            self._models_url,
+            bearer_token=self._llm_settings.api_key,
+            timeout_seconds=LLM_MODELS_TIMEOUT_SECONDS,
+            is_idempotent=True,
         )
+        try:
+            model_list_response_model = ModelListResponseModel.model_validate(
+                http_response_model.json_body
+            )
+        except ValidationError as error:
+            logger.error(
+                "Answer of {} is not a model list: {}",
+                self._models_url,
+                error.errors(include_input=False, include_url=False),
+            )
+            raise AppException(
+                AppErrorCode.EXTERNAL_REQUEST_FAILED,
+                details=[{"url": self._models_url}],
+            ) from error
+        return [model_entry.id for model_entry in model_list_response_model.data]
 
     async def complete(
         self,
@@ -128,35 +173,44 @@ class LlmClient:
 
         :raises AppException: LLM_OUTPUT_INVALID when the answer holds no text
         """
-        http_response_model = await self._http_client.send_request(
-            HttpMethod.POST,
-            self._chat_completions_url,
-            bearer_token=self._llm_settings.api_key,
-            json_body=chat_completion_request_model.model_dump(
-                mode="json", by_alias=True, exclude_none=True
-            ),
-            timeout_seconds=self._llm_settings.timeout_seconds,
-            is_idempotent=True,
-        )
-        try:
-            chat_completion_response_model = ChatCompletionResponseModel.model_validate(
-                http_response_model.json_body
+        with self._trace_recorder.span(
+            SpanKind.LLM, chat_completion_request_model.model
+        ) as open_span:
+            http_response_model = await self._http_client.send_request(
+                HttpMethod.POST,
+                self._chat_completions_url,
+                bearer_token=self._llm_settings.api_key,
+                json_body=chat_completion_request_model.model_dump(
+                    mode="json", by_alias=True, exclude_none=True
+                ),
+                timeout_seconds=self._llm_settings.timeout_seconds,
+                is_idempotent=True,
             )
-        except ValidationError as error:
-            # No traceback: pydantic's message quotes the model's answer.
-            logger.error(
-                "Answer of {} is not a chat completion: {}",
-                chat_completion_request_model.model,
-                error.errors(include_input=False, include_url=False),
-            )
-            self._raise_output_invalid(chat_completion_request_model.model)
-        answer_text = chat_completion_response_model.choices[0].message.content
-        if answer_text is None:
-            logger.error(
-                "Answer of {} holds no text", chat_completion_request_model.model
-            )
-            self._raise_output_invalid(chat_completion_request_model.model)
-        return answer_text
+            try:
+                chat_completion_response_model = (
+                    ChatCompletionResponseModel.model_validate(
+                        http_response_model.json_body
+                    )
+                )
+            except ValidationError as error:
+                # No traceback: pydantic's message quotes the model's answer.
+                logger.error(
+                    "Answer of {} is not a chat completion: {}",
+                    chat_completion_request_model.model,
+                    error.errors(include_input=False, include_url=False),
+                )
+                self._raise_output_invalid(chat_completion_request_model.model)
+            usage = chat_completion_response_model.usage
+            if usage is not None:
+                open_span.prompt_tokens = usage.prompt_tokens
+                open_span.completion_tokens = usage.completion_tokens
+            answer_text = chat_completion_response_model.choices[0].message.content
+            if answer_text is None:
+                logger.error(
+                    "Answer of {} holds no text", chat_completion_request_model.model
+                )
+                self._raise_output_invalid(chat_completion_request_model.model)
+            return answer_text
 
     @staticmethod
     def _build_response_format(

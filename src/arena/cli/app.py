@@ -9,6 +9,7 @@ from arena.cli.guardrail_check import GuardrailCheckCommand
 from arena.cli.health import HealthCommand
 from arena.cli.mcp_server import McpServerCommand
 from arena.cli.mint_write_token import MintWriteTokenCommand
+from arena.cli.telemetry_report import TelemetryReportCommand
 from arena.config.logging import get_logger, setup_logging
 from arena.config.settings import AppSettings, get_settings
 from arena.exceptions.app_error_code import AppErrorCode
@@ -94,6 +95,7 @@ class CommandLineApp:
             McpServerCommand(),
             MintWriteTokenCommand(),
             GuardrailCheckCommand(),
+            TelemetryReportCommand(),
         ]
 
     @staticmethod

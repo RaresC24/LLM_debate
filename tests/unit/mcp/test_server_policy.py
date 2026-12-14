@@ -1,3 +1,4 @@
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -7,8 +8,10 @@ from mcp.types import TextContent
 from arena.database.database import Database
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
+from arena.helper.telemetry import TraceRecorder
 from arena.mcp.server import DebateToolsServer
 from arena.models.policy import AgentRole, AuditOutcome
+from arena.models.telemetry import SpanModel, SpanStatus
 from arena.services.audit_log import AuditLogService
 from tests.unit.mcp.test_server import WRITE_TOKEN_SERVICE, build_debate_tools_server
 
@@ -195,3 +198,34 @@ class TestResolveRole:
             server._resolve_role(build_http_context({"x-debate-role": "admin"}))
 
         assert error.value.error_code == AppErrorCode.ROLE_UNKNOWN
+
+
+class TestToolTraces:
+    @pytest.mark.asyncio
+    async def test_every_tool_call_is_traced_with_the_role_and_outcome(
+        self, migrated_database: Database, tmp_path: Path
+    ) -> None:
+        trace_path = tmp_path / "trace.jsonl"
+        trace_recorder = TraceRecorder(trace_path)
+        server = build_debate_tools_server(
+            migrated_database,
+            default_role=AgentRole.JUDGE,
+            trace_recorder=trace_recorder,
+        )
+
+        async with Client(server.mcp_server) as client:
+            await client.call_tool("get_ledger", {"debate_id": "d1"})
+            await client.call_tool("web_search", {"query": "France nuclear"})
+        trace_recorder.close()
+
+        spans = [
+            SpanModel.model_validate_json(line)
+            for line in trace_path.read_text().splitlines()
+        ]
+        assert [
+            (span.name, span.role, span.debate_id, span.status, span.error_code)
+            for span in spans
+        ] == [
+            ("get_ledger", "judge", "d1", SpanStatus.OK, None),
+            ("web_search", "judge", None, SpanStatus.ERROR, "TOOL_NOT_ALLOWED"),
+        ]

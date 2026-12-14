@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from arena.app_context import AppContext
-from arena.config.settings import AppSettings, GuardrailSettings
+from arena.config.settings import AppSettings, GuardrailSettings, TelemetrySettings
 from arena.models.guardrail import GuardrailBackend
 from arena.services.access_policy import AccessPolicy
 from arena.services.audit_log import AuditLogService
@@ -117,3 +117,28 @@ class TestAppContext:
 
         classifier = guardrail_service._toxicity_classifier
         assert type(classifier).__name__ == classifier_class_name
+
+    @pytest.mark.asyncio
+    async def test_open_traces_to_one_file_per_process_when_enabled(
+        self, class_mocks: dict[str, MagicMock]
+    ) -> None:
+        app_settings = AppSettings(
+            telemetry=TelemetrySettings(enabled=True, trace_directory="runs/x")
+        )
+
+        async with AppContext.open(app_settings) as app_context:
+            trace_path = app_context.trace_recorder.trace_path
+
+        assert trace_path is not None
+        assert trace_path.parent.as_posix() == "runs/x"
+        assert trace_path.name.startswith("trace-")
+        assert trace_path.suffix == ".jsonl"
+
+    @pytest.mark.asyncio
+    async def test_open_traces_nothing_when_disabled(
+        self, class_mocks: dict[str, MagicMock]
+    ) -> None:
+        app_settings = AppSettings(telemetry=TelemetrySettings(enabled=False))
+
+        async with AppContext.open(app_settings) as app_context:
+            assert app_context.trace_recorder.trace_path is None
