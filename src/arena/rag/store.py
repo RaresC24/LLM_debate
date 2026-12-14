@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from typing import Any
 from warnings import catch_warnings, filterwarnings
@@ -27,12 +27,13 @@ KEYWORD_FIELDS = (
 )
 
 
-def match(key: str, value: str | int) -> models.FieldCondition:
+def match(key: str, value: str | int | bool) -> models.FieldCondition:
     return models.FieldCondition(key=key, match=models.MatchValue(value=value))
 
 
 def search_filter(filters: SearchFilters) -> models.Filter:
-    conditions = [
+    conditions: list[models.Condition] = [match("ready", True)]
+    conditions.extend(
         match(key, value)
         for key, value in (
             ("motion", filters.motion),
@@ -40,7 +41,7 @@ def search_filter(filters: SearchFilters) -> models.Filter:
             ("debate_id", filters.debate_id),
         )
         if value is not None
-    ]
+    )
     if filters.published_from is not None or filters.published_to is not None:
         conditions.append(
             models.FieldCondition(
@@ -143,6 +144,7 @@ class EvidenceStore:
                 **dict.fromkeys(KEYWORD_FIELDS, models.PayloadSchemaType.KEYWORD),
                 "chunk_index": models.PayloadSchemaType.INTEGER,
                 "published_at": models.PayloadSchemaType.DATETIME,
+                "ready": models.PayloadSchemaType.BOOL,
             }
             for field, schema in fields.items():
                 if field not in applied:
@@ -150,9 +152,10 @@ class EvidenceStore:
 
     async def duplicate_candidates(
         self, corpus: Corpus, key: str, bands: list[str]
-    ) -> AsyncIterator[models.Record]:
+    ) -> AsyncGenerator[models.Record, None]:
         selection = models.Filter(
             must=[
+                match("ready", True),
                 match("dedup_key", key),
                 match("chunk_index", 0),
                 models.FieldCondition(
@@ -183,13 +186,20 @@ class EvidenceStore:
             return result.count
 
     async def upsert(
-        self, corpus: Corpus, points: Sequence[models.PointStruct]
+        self, corpus: Corpus, document_id: str, points: Sequence[models.PointStruct]
     ) -> None:
         async with self.operation(corpus) as name:
-            # Write chunk zero last so a partial ingest cannot appear as a duplicate.
-            ordered = [*points[1:], points[0]]
-            for start in range(0, len(ordered), 64):
-                await self.client.upsert(name, ordered[start : start + 64], wait=True)
+            for start in range(0, len(points), 64):
+                await self.client.upsert(
+                    name, list(points[start : start + 64]), wait=True
+                )
+            # Searches and deduplication can see only documents whose writes finished.
+            await self.client.set_payload(
+                name,
+                {"ready": True},
+                points=models.Filter(must=[match("document_id", document_id)]),
+                wait=True,
+            )
 
     async def snapshot(self, corpus: Corpus) -> str:
         if not await self.ready(corpus):
