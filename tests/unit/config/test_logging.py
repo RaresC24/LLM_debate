@@ -50,6 +50,22 @@ class TestSetupLogging:
         assert "Library warning" in captured.err
         assert captured.out == ""
 
+    @pytest.mark.parametrize(
+        "library_logger_name",
+        ["httpx", "httpx2", "mcp.client.streamable_http", "primp"],
+    )
+    def test_drops_the_info_lines_of_chatty_libraries(
+        self, capsys: pytest.CaptureFixture[str], library_logger_name: str
+    ) -> None:
+        setup_logging(LogLevel.INFO, Environment.LOCAL)
+
+        logging.getLogger(library_logger_name).info("HTTP Request: POST")
+        logging.getLogger(library_logger_name).warning("Library warning")
+
+        captured_err = capsys.readouterr().err
+        assert "HTTP Request: POST" not in captured_err
+        assert "Library warning" in captured_err
+
     def test_drops_lines_below_the_level(
         self, capsys: pytest.CaptureFixture[str]
     ) -> None:
