@@ -1,33 +1,29 @@
-import re
 from contextlib import AsyncExitStack
 from typing import Any
 
+from pydantic import ValidationError
+
+from arena.config.logging import get_logger
 from arena.web.models.search import SearchProviderName, SearchResultModel
+from arena.web.models.tavily_search import TavilySearchAnswerModel
 from arena.web.search_providers.mcp_search_provider import (
     McpSearchProvider,
     McpServerTarget,
 )
+
+logger = get_logger(__name__)
 
 TAVILY_MCP_SERVER_URL = "https://mcp.tavily.com/mcp/"
 TAVILY_SEARCH_TOOL_NAME = "tavily_search"
 # The tool refuses `max_results` outside 5-20; fewer are cut after the answer.
 TAVILY_MIN_RESULT_COUNT = 5
 TAVILY_MAX_RESULT_COUNT = 20
-TAVILY_RESULTS_HEADING = "Detailed Results:"
-# Each result starts on a new paragraph with its title, or its URL when untitled.
-TAVILY_RESULT_SEPARATOR_PATTERN = re.compile(r"\n\n(?=(?:Title|URL): )")
-TAVILY_FIELD_PATTERN = re.compile(
-    r"^(Title|ID|URL|Content|Raw Content|Favicon): ", re.MULTILINE
-)
 
 
 class TavilySearchProvider(McpSearchProvider):
     """
-    Searches Tavily through its hosted MCP server, which answers in labelled text
-    lines (`Title:`, `URL:`, `Content:`). Created once at startup.
-
-    The answer is free text: a snippet paragraph that starts with a label (`URL: `)
-    is read as that label, which nothing in the format can tell apart.
+    Searches Tavily through its hosted MCP server, whose search tool answers with
+    the Tavily API's JSON response. Created once at startup.
     """
 
     @property
@@ -60,33 +56,27 @@ class TavilySearchProvider(McpSearchProvider):
 
     def _build_search_results(self, tool_texts: list[str]) -> list[SearchResultModel]:
         """
-        Read the results listed after the `Detailed Results:` heading.
+        Read the results out of the tool's answer, the Tavily API's JSON response.
 
-        :raises AppException: SEARCH_PROVIDER_REQUEST_FAILED when the answer has no
-            such heading, or text after it without a result
+        :raises AppException: SEARCH_PROVIDER_REQUEST_FAILED when the answer isn't
+            that JSON, or a result has no URL
         """
-        answer_text = "\n\n".join(tool_texts)
-        _, heading, results_text = answer_text.partition(TAVILY_RESULTS_HEADING)
-        search_results = self._build_tavily_results(results_text)
-        self._raise_when_answer_unreadable(
-            results_text if heading else answer_text, search_results
-        )
-        return search_results
-
-    def _build_tavily_results(self, results_text: str) -> list[SearchResultModel]:
-        """Read one result per paragraph that starts with a title or a URL."""
-        labelled_results = [
-            self._build_labelled_fields(result_text, TAVILY_FIELD_PATTERN)
-            for result_text in TAVILY_RESULT_SEPARATOR_PATTERN.split(results_text)
-        ]
+        try:
+            # The JSON comes as one text item; joined, a split one still parses.
+            tavily_search_answer = TavilySearchAnswerModel.model_validate_json(
+                "".join(tool_texts)
+            )
+        except ValidationError as error:
+            logger.exception("Reading the tavily answer failed")
+            raise self._build_request_failed_exception() from error
         return [
             self._build_search_result(
-                labelled_result.get("Title", ""),
-                labelled_result["URL"],
-                labelled_result.get("Content", ""),
+                tavily_search_result.title or "",
+                tavily_search_result.url,
+                tavily_search_result.content or "",
                 rank,
             )
-            for rank, labelled_result in enumerate(
-                (result for result in labelled_results if result.get("URL")), start=1
+            for rank, tavily_search_result in enumerate(
+                tavily_search_answer.results, start=1
             )
         ]

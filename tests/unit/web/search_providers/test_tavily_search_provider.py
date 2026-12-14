@@ -1,3 +1,4 @@
+import json
 from contextlib import AsyncExitStack
 from unittest.mock import AsyncMock, patch
 
@@ -18,16 +19,32 @@ from tests.unit.web.search_providers.fake_mcp_search_provider import (
 )
 
 MCP_SEARCH_PROVIDER_MODULE = "arena.web.search_providers.mcp_search_provider"
-TAVILY_ANSWER = """Request ID: 7a1c
-Detailed Results:
-
-Title: Nuclear power in France
-URL: https://news.test/nuclear
-Content: France gets 70% of its power
-from nuclear plants.
-
-URL: https://untitled.test/page
-Content: Untitled page text."""
+TAVILY_ANSWER = json.dumps(
+    {
+        "query": "nuclear power",
+        "answer": None,
+        "images": [],
+        "results": [
+            {
+                "url": "https://news.test/nuclear",
+                "title": "Nuclear power in France",
+                "score": 0.8,
+                "content": "France gets 70% of its power\nfrom nuclear plants.",
+                "raw_content": None,
+                "id": "7a1c-00",
+            },
+            {
+                "url": "https://untitled.test/page",
+                "title": None,
+                "score": 0.5,
+                "content": "Untitled page text.",
+                "raw_content": None,
+                "id": "7a1c-01",
+            },
+        ],
+        "request_id": "7a1c",
+    }
+)
 
 
 def build_fake_tavily_server(
@@ -65,7 +82,7 @@ async def find_tavily_results(
 
 class TestTavilySearchProvider:
     @pytest.mark.asyncio
-    async def test_find_search_results_reads_the_labelled_results(self) -> None:
+    async def test_find_search_results_reads_the_json_results(self) -> None:
         fake_tavily_server = build_fake_tavily_server(
             build_tool_answer(TAVILY_ANSWER), []
         )
@@ -85,7 +102,8 @@ class TestTavilySearchProvider:
     @pytest.mark.asyncio
     async def test_find_search_results_reads_an_answer_without_results(self) -> None:
         fake_tavily_server = build_fake_tavily_server(
-            build_tool_answer("Request ID: 7a1c\nDetailed Results:"), []
+            build_tool_answer(json.dumps({"query": "nuclear power", "results": []})),
+            [],
         )
 
         assert await find_tavily_results(fake_tavily_server, 5) == []
@@ -135,8 +153,9 @@ class TestTavilySearchProvider:
     @pytest.mark.parametrize(
         "tool_text",
         [
-            "Results:\n\nTitle: Renamed heading\nURL: https://news.test/nuclear",
-            "Detailed Results:\n\nTitle: No link\nLink: https://news.test/nuclear",
+            "Detailed Results:\n\nTitle: Old format\nURL: https://news.test/nuclear",
+            json.dumps({"query": "nuclear power"}),
+            json.dumps({"results": [{"title": "No link", "content": "Text"}]}),
         ],
     )
     async def test_find_search_results_raises_when_no_result_can_be_read(
