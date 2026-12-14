@@ -46,8 +46,6 @@ in PowerShell or bash.
 | `make downgrade-one` / `make downgrade-all` | `uv run alembic downgrade -1` / `... base` | undo the last migration or every one |
 | `make health` | `uv run python -m arena.main health` | check that the database, Qdrant and the model server answer, and list its models |
 | `make mcp-server ROLE=verifier` | `uv run python -m arena.main mcp-server --role verifier` | serve the `debate-tools` MCP server over stdio, to a client with that role |
-| `make mint-write-token ARGS="ledger_add d1 t1-c1"` | `uv run python -m arena.main mint-write-token ledger_add d1 t1-c1` | sign a write token, as the orchestrator does |
-| `make guardrail-check TEXT="..."` | `uv run python -m arena.main guardrail-check "..."` | run the toxicity guardrail on one text and print the verdict |
 | | `uv run python -m arena.rag --help` | ingest, search, and evaluate evidence in Qdrant |
 | `make telemetry-report` | `uv run python -m arena.main telemetry-report` | sum the traces into latency, error, token and cost tables; `--json` for JSON |
 | `make mcp-server-http` | `uv run python -m arena.main mcp-server --transport http` | serve it over HTTP at `http://127.0.0.1:8000/mcp`; `--host` and `--port` change where |
@@ -195,7 +193,7 @@ HMAC the orchestrator signs, with `POLICY__WRITE_TOKEN_SECRET`, for exactly one 
 (the tool plus the debate and claim, or the motion and page). A model never sees the
 secret, so it can't forge a token, even when a web page tells it to. Tokens expire after
 `POLICY__WRITE_TOKEN_TTL_SECONDS`. In code, the orchestrator calls
-`WriteTokenService.mint(tool, scope)`; by hand, `mint-write-token` prints one. Without a
+`WriteTokenService.mint(tool, scope)`. Without a
 secret, every write is refused.
 
 **Audit log.** Every write, allowed or failed, and every refused call is appended to the
