@@ -26,12 +26,12 @@ class NoChecker:
 class FakeChecker(NoChecker):
     """Only for testing. Its verdicts mean nothing.
 
-    It calls the first sentence with a study or a report in it false, and accepts any defence with a link.
+    It calls the first sentence with a number, a study or a report in it false, and accepts any defence with a link.
     """
 
     def check(self, motion, turn):
         for sentence in re.split(r"(?<=[.!?])\s+", turn.text):
-            if re.search(r"\b(study|studies|research|reports?|data)\b", sentence, re.I):
+            if re.search(r"\b(study|studies|research|reports?|data)\b|\d", sentence, re.I):
                 return [{"text": sentence, "label": "Refuted-major", "reason": "FAKE: no trace of this source."}]
         return []
 

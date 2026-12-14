@@ -24,7 +24,9 @@ import hashlib
 import sqlite3
 import sys
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from time import perf_counter
 from typing import TypedDict
 
 from langgraph.checkpoint.sqlite import SqliteSaver
@@ -48,6 +50,7 @@ class State(TypedDict):
     insults: dict       # how many speeches of each side had insults
     summary: str        # short notes of the debate
     result: dict        # the scores and the winner
+    steps: list[dict]   # every step so far and how many seconds it took
 
 
 def next_side(state: State) -> Side:
@@ -99,7 +102,8 @@ class Host:
         claims = list(state["claims"])
         for found in self.checker.check(state["motion"], turn):
             status = "open" if found["label"].startswith("Refuted") else "final"
-            claims.append(Claim(id=f"c{len(claims) + 1}", side=turn.side, status=status, **found).model_dump())
+            claims.append(Claim(id=f"c{len(claims) + 1}", turn=len(state["turns"]) - 1, side=turn.side,
+                                status=status, **found).model_dump())
         insults = dict(state["insults"])
         insults[turn.side] += self.insult_check(turn.text)  # True counts as 1
         return {"claims": claims, "insults": insults}
@@ -113,13 +117,20 @@ class Host:
         judge_scores = self.judge(state["motion"], [Turn(**turn) for turn in state["turns"]])
         return {"result": result(judge_scores, [Claim(**claim) for claim in state["claims"]], state["insults"])}
 
+    @staticmethod
+    def _timed(name: str, step: Callable) -> Callable:
+        """The same step, but it also writes down how long it took."""
+        def run(state: State) -> dict:
+            start = perf_counter()
+            changes = step(state)
+            return {**changes, "steps": state["steps"] + [{"step": name, "seconds": round(perf_counter() - start, 1)}]}
+        return run
+
     def _build_graph(self, connection: sqlite3.Connection):
         graph = StateGraph(State)
-        graph.add_node("answer", self.answer_step)
-        graph.add_node("speak", self.speak_step)
-        graph.add_node("check", self.check_step)
-        graph.add_node("remember", self.remember_step)
-        graph.add_node("judge", self.judge_step)
+        for name, step in (("answer", self.answer_step), ("speak", self.speak_step), ("check", self.check_step),
+                           ("remember", self.remember_step), ("judge", self.judge_step)):
+            graph.add_node(name, self._timed(name, step))
         graph.add_edge(START, "answer")
         graph.add_conditional_edges("answer", lambda state: "judge" if speeches_done(state) else "speak",
                                     ["speak", "judge"])
@@ -129,6 +140,22 @@ class Host:
         graph.add_edge("judge", END)
         return graph.compile(checkpointer=SqliteSaver(connection))
 
+    @contextmanager
+    def _open(self, motion: str, rounds: int):
+        """Open the save file and find this debate in it."""
+        # Same motion, rounds and parts = same id = same saved debate.
+        # The fields of State and Claim are included, so saves from an older version of this code are never mixed in.
+        parts = (type(self.checker).__name__, self.insult_check.__name__, self.judge.__name__)
+        setup = f"{parts} {list(State.__annotations__)} {list(Claim.model_fields)} {rounds} {motion}"
+        debate_id = hashlib.sha256(setup.encode()).hexdigest()[:16]
+        settings = {"configurable": {"thread_id": debate_id}, "recursion_limit": 8 * rounds + 10}
+        self.save_file.parent.mkdir(parents=True, exist_ok=True)
+        connection = sqlite3.connect(self.save_file, check_same_thread=False)
+        try:
+            yield self._build_graph(connection), settings
+        finally:
+            connection.close()
+
     def run(self, motion: str, rounds: int = 3, new: bool = False) -> Iterator[State]:
         """Run the debate and give back the full state after every step.
 
@@ -136,18 +163,9 @@ class Host:
         """
         if rounds < 1:
             raise ValueError("A debate needs at least 1 round")
-        # Same motion, rounds and parts = same id = same saved debate.
-        parts = (type(self.checker).__name__, self.insult_check.__name__, self.judge.__name__)
-        setup = f"{parts} {rounds} {motion}"
-        debate_id = hashlib.sha256(setup.encode()).hexdigest()[:16]
-        settings = {"configurable": {"thread_id": debate_id}, "recursion_limit": 8 * rounds + 10}
-
-        self.save_file.parent.mkdir(parents=True, exist_ok=True)
-        connection = sqlite3.connect(self.save_file, check_same_thread=False)
-        try:
-            graph = self._build_graph(connection)
+        with self._open(motion, rounds) as (graph, settings):
             if new:
-                graph.checkpointer.delete_thread(debate_id)
+                graph.checkpointer.delete_thread(settings["configurable"]["thread_id"])
             saved = graph.get_state(settings)
             if saved.values:
                 yield saved.values
@@ -156,12 +174,24 @@ class Host:
                 start = None  # tells LangGraph to continue from the save
             else:
                 start = State(motion=motion, rounds=rounds, turns=[], claims=[], insults={"PRO": 0, "CON": 0},
-                              summary="", result={})
+                              summary="", result={}, steps=[])
             # "sync" = finish saving before starting the next step.
             for step in graph.stream(start, settings, stream_mode="updates", durability="sync"):
                 yield graph.get_state(settings).values
-        finally:
-            connection.close()
+
+    def recording(self, motion: str, rounds: int) -> list[State]:
+        """The state after every step of a saved debate, from first to last. The demo uses it for replay."""
+        with self._open(motion, rounds) as (graph, settings):
+            newest_first = [saved.values for saved in graph.get_state_history(settings) if saved.values]
+            return newest_first[::-1]
+
+
+def make_host(fake: bool) -> Host:
+    """The place to plug in the real fact-checker, insult check and judge."""
+    players = {"PRO": Player("PRO"), "CON": Player("CON")}
+    if fake:
+        return Host(players, FakeChecker(), fake_insult_check, fake_judge)
+    return Host(players)
 
 
 def main() -> None:
@@ -174,8 +204,7 @@ def main() -> None:
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles reject some characters models write
 
-    players = {"PRO": Player("PRO"), "CON": Player("CON")}
-    host = Host(players, FakeChecker(), fake_insult_check, fake_judge) if args.fake else Host(players)
+    host = make_host(args.fake)
     print(f"Motion: {args.motion}\nModel: {MODEL}", flush=True)
     if args.fake:
         print("NOTE: the fact-checker, insult check and judge are fake. The scores mean nothing.", flush=True)

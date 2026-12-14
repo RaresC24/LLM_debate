@@ -34,6 +34,7 @@ class Claim(BaseModel):
     """One fact from a speech, and what the fact-checker said about it."""
 
     id: str
+    turn: int  # which speech it is from: 0 is the first one
     side: Side
     text: str
     label: Literal["Supported", "Refuted-minor", "Refuted-major", "Unverifiable"]

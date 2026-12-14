@@ -14,7 +14,7 @@ NO_INSULTS = {"PRO": 0, "CON": 0}
 
 
 def claim(label, status, side="PRO"):
-    return Claim(id="c1", side=side, text="x", label=label, status=status)
+    return Claim(id="c1", turn=0, side=side, text="x", label=label, status=status)
 
 
 @pytest.mark.parametrize("label, status, points", [

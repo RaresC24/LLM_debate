@@ -104,6 +104,18 @@ def test_different_motions_and_checkers_are_saved_separately(make_host, players)
     assert len(players["PRO"].contexts) == 3
 
 
+def test_a_recording_has_every_step_even_after_a_crash(make_host, players):
+    players["CON"].crash_at = 0
+    with pytest.raises(ConnectionError):
+        list(make_host().run("motion", rounds=1))
+    players["CON"].crash_at = None
+    final = last(make_host().run("motion", rounds=1))
+    recording = make_host().recording("motion", rounds=1)
+    assert [step["step"] for step in final["steps"]] == ["answer", "speak", "check", "remember"] * 2 + ["answer", "judge"]
+    assert [len(state["steps"]) for state in recording] == list(range(11))
+    assert recording[-1] == final
+
+
 def test_zero_rounds_is_refused(make_host):
     with pytest.raises(ValueError):
         list(make_host().run("motion", rounds=0))
@@ -120,7 +132,7 @@ def test_a_player_sees_the_summary_and_only_the_last_speech(make_host, players):
 
 def test_both_players_see_refuted_claims_but_not_the_others():
     def claim(label, status):
-        return Claim(id="c1", side="PRO", text=f"{label} fact", label=label, reason="Because.", status=status)
+        return Claim(id="c1", turn=0, side="PRO", text=f"{label} fact", label=label, reason="Because.", status=status)
 
     claims = [claim("Refuted-major", "retracted"), claim("Supported", "final")]
     turns = [Turn(side="PRO", kind="opening", text="hello")]
@@ -138,6 +150,7 @@ def test_every_refuted_claim_is_answered_exactly_once(make_host, players, action
         player.reply = Answer(thinking="", action=action, defence=defence)
     claims = last(make_host(checker=PretendChecker()).run("motion", rounds=2))["claims"]
     assert [claim["status"] for claim in claims] == [status] * 4
+    assert [claim["turn"] for claim in claims] == [0, 1, 2, 3]
     assert players["PRO"].answered == ["c1", "c3"] and players["CON"].answered == ["c2", "c4"]
 
 
