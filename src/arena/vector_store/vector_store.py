@@ -23,6 +23,16 @@ class VectorStore:
         """
         :param vector_store_settings: Qdrant URL and API key
         """
+        if vector_store_settings.local_path is not None:
+            self._qdrant_client = AsyncQdrantClient(
+                location=":memory:"
+                if vector_store_settings.local_path == ":memory:"
+                else None,
+                path=None
+                if vector_store_settings.local_path == ":memory:"
+                else vector_store_settings.local_path,
+            )
+            return
         api_key = vector_store_settings.api_key
         # The health check reports an unreachable server; the version check would
         # only add a warning from a background thread at every start.
