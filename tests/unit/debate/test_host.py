@@ -4,6 +4,7 @@ from typing import Literal
 import pytest
 
 from arena.debate.host import DebateHost, DebateState
+from arena.debate.memory import TrimmingMemory
 from arena.debate.models import AnswerReplyModel, ClaimStatus, Side
 from tests.unit.debate.pretend import (
     PretendChecker,
@@ -128,6 +129,20 @@ class TestDebateHost:
         assert first_context == "Nobody has spoken yet."
         assert "[PRO speech 1][CON speech 1]" in second_context
         assert second_context.endswith("YOUR OPPONENT just said:\nCON speech 1")
+
+    @pytest.mark.asyncio
+    async def test_with_trimming_a_player_sees_only_the_last_two_speeches(
+        self, players: dict[Side, PretendPlayer], save_file: Path
+    ) -> None:
+        await run_to_end(build_host(players, save_file))
+        # Another memory is another debate, so the saved one isn't continued.
+        host = build_host(players, save_file, memory=TrimmingMemory())
+
+        await run_to_end(host, rounds=3)
+
+        assert players["PRO"].contexts[-1] == (
+            "YOU said:\nPRO speech 3\n\nYOUR OPPONENT said:\nCON speech 3"
+        )
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(

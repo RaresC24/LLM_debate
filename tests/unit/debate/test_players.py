@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock
 import pytest
 from pydantic import ValidationError
 
-from arena.debate.memory import DebateMemory, build_context
+from arena.debate.memory import SummaryMemory, TrimmingMemory, build_context
 from arena.debate.models import (
     AnswerReplyModel,
     CheckedClaimModel,
@@ -89,7 +89,7 @@ class TestMemory:
         llm_client_mock = AsyncMock()
         llm_client_mock.complete_structured.return_value = NotesReplyModel(notes="New")
 
-        summary = await DebateMemory(llm_client_mock, MODEL_NAME).update_summary(
+        summary = await SummaryMemory(llm_client_mock, MODEL_NAME).update_summary(
             "Ban cars.", "Old", TurnModel(side="PRO", kind="opening", text="Hello")
         )
 
@@ -104,8 +104,8 @@ class TestMemory:
             build_claim("Supported", "final"),
         ]
 
-        pro_context = build_context("PRO", "", turns, claims)
-        con_context = build_context("CON", "", turns, claims)
+        pro_context = build_context(TrimmingMemory(), "PRO", "", turns, claims)
+        con_context = build_context(TrimmingMemory(), "CON", "", turns, claims)
 
         assert 'YOU said: "Refuted-major fact"' in pro_context
         assert 'YOUR OPPONENT said: "Refuted-major fact"' in con_context

@@ -10,6 +10,7 @@ from arena.debate.checkers import (
     NoJudge,
 )
 from arena.debate.host import DebateHost
+from arena.debate.memory import MemoryStrategy, SummaryMemory
 from arena.debate.models import (
     AnswerReplyModel,
     CheckedClaimModel,
@@ -44,8 +45,11 @@ class PretendPlayer:
         return self.reply
 
 
-class PretendMemory:
-    """Puts the speeches one after another."""
+class PretendMemory(SummaryMemory):
+    """Puts the speeches one after another, without a model."""
+
+    def __init__(self) -> None:
+        pass
 
     async def update_summary(self, motion: str, summary: str, turn: TurnModel) -> str:
         return f"{summary}[{turn.text}]"
@@ -88,10 +92,11 @@ def build_host(
     fact_checker: FactChecker | None = None,
     insult_checker: InsultChecker | None = None,
     judge: DebateJudge | None = None,
+    memory: MemoryStrategy | None = None,
 ) -> DebateHost:
     return DebateHost(
         players=players,
-        memory=PretendMemory(),
+        memory=memory or PretendMemory(),
         fact_checker=fact_checker or NoFactChecker(),
         insult_checker=insult_checker or NoInsultChecker(),
         judge=judge or NoJudge(),

@@ -14,7 +14,8 @@ from arena.debate.checkers import (
     NoJudge,
 )
 from arena.debate.host import DebateHost
-from arena.debate.memory import DebateMemory
+from arena.debate.memory import MemoryStrategy, SummaryMemory, TrimmingMemory
+from arena.debate.models import MemoryKind
 from arena.debate.players import Player
 from arena.helper.http_client import HttpClient
 from arena.helper.llm_client import LlmClient
@@ -93,13 +94,27 @@ class AppContext:
         """
         return HealthService(self._app_settings.app, self._database, self._vector_store)
 
-    def build_debate_host(self, use_fakes: bool) -> DebateHost:
+    def build_debate_memory(self, memory_kind: MemoryKind) -> MemoryStrategy:
+        """
+        Build what the players of a debate remember with.
+
+        :param memory_kind: The summary, or only the last speeches
+        :return: The memory
+        """
+        if memory_kind is MemoryKind.TRIMMING:
+            return TrimmingMemory()
+        return SummaryMemory(self._llm_client, self._app_settings.debate.model_name)
+
+    def build_debate_host(
+        self, use_fakes: bool, memory_kind: MemoryKind = MemoryKind.SUMMARY
+    ) -> DebateHost:
         """
         Build the host that runs a debate. The real fact-checker, insult check and
         judge are plugged in here.
 
         :param use_fakes: Use made-up verdicts and scores, only for testing; without
             them nothing is checked and nobody wins
+        :param memory_kind: What the players remember of the debate
         :return: A host that uses this context's model client
         """
         debate_settings = self._app_settings.debate
@@ -109,7 +124,7 @@ class AppContext:
                 "PRO": Player("PRO", self._llm_client, model_name),
                 "CON": Player("CON", self._llm_client, model_name),
             },
-            memory=DebateMemory(self._llm_client, model_name),
+            memory=self.build_debate_memory(memory_kind),
             fact_checker=FakeFactChecker() if use_fakes else NoFactChecker(),
             insult_checker=FakeInsultChecker() if use_fakes else NoInsultChecker(),
             judge=FakeJudge() if use_fakes else NoJudge(),

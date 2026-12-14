@@ -1,3 +1,4 @@
+from enum import StrEnum
 from typing import Literal, Self
 
 from pydantic import BaseModel, Field, field_validator, model_validator
@@ -8,6 +9,13 @@ Side = Literal["PRO", "CON"]
 SpeechKind = Literal["opening", "rebuttal"]
 VerdictLabel = Literal["Supported", "Refuted-minor", "Refuted-major", "Unverifiable"]
 ClaimStatus = Literal["open", "retracted", "upheld", "overturned", "final"]
+
+
+class MemoryKind(StrEnum):
+    """What a player remembers of the debate."""
+
+    SUMMARY = "summary"  # short notes of everything, and the last speech
+    TRIMMING = "trimming"  # only the last speeches, word for word
 
 
 class TurnModel(BaseModel):
@@ -84,6 +92,17 @@ class NotesReplyModel(BaseModel):
     """What the model sends back when it updates the summary of the debate."""
 
     notes: str = Field(min_length=1, description="The updated notes")
+
+
+class MemoryScoreModel(BaseModel):
+    """How well one memory did on the sample debate."""
+
+    early_kept: int = Field(description="Points of the early speeches still there")
+    early_total: int = Field(description="Points the early speeches had")
+    late_kept: int = Field(description="Points of the last two speeches still there")
+    late_total: int = Field(description="Points the last two speeches had")
+    words: int = Field(description="Length of what the next player reads")
+    seconds: float = Field(description="Time spent updating the memory")
 
 
 class DebateScoreModel(BaseModel):

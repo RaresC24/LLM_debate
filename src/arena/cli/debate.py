@@ -6,6 +6,7 @@ from arena.app_context import AppContext
 from arena.cli.command import Command
 from arena.config.logging import get_logger
 from arena.debate.host import DebateState
+from arena.debate.models import MemoryKind
 
 logger = get_logger(__name__)
 
@@ -15,9 +16,9 @@ DEFAULT_MOTION = (
 DEFAULT_ROUNDS = 3
 
 
-def parse_rounds(text: str) -> int:
+def parse_positive_number(text: str) -> int:
     """
-    Read the number of rounds.
+    Read a number, such as how many rounds.
 
     :param text: What was typed
     :return: The number
@@ -43,13 +44,20 @@ class DebateCommand(Command):
 
     def add_arguments(self, argument_parser: ArgumentParser) -> None:
         """
-        Declare the motion, the rounds and the two switches.
+        Declare the motion, the rounds, the memory and the two switches.
 
         :param argument_parser: The command's parser
         """
         argument_parser.add_argument("motion", nargs="?", default=DEFAULT_MOTION)
         argument_parser.add_argument(
-            "--rounds", type=parse_rounds, default=DEFAULT_ROUNDS
+            "--rounds", type=parse_positive_number, default=DEFAULT_ROUNDS
+        )
+        argument_parser.add_argument(
+            "--memory",
+            type=MemoryKind,
+            choices=list(MemoryKind),
+            default=MemoryKind.SUMMARY,
+            help="what the players remember: a summary, or only the last speeches",
         )
         argument_parser.add_argument(
             "--fake",
@@ -76,7 +84,9 @@ class DebateCommand(Command):
         if arguments.fake:
             logger.warning("The fact-checker, insult check and judge are fake")
         print(f"Motion: {arguments.motion}", flush=True)
-        debate_host = app_context.build_debate_host(use_fakes=arguments.fake)
+        debate_host = app_context.build_debate_host(
+            use_fakes=arguments.fake, memory_kind=arguments.memory
+        )
         printed_turns = 0
         printed_statuses: dict[str, str] = {}
         async for state in debate_host.run(

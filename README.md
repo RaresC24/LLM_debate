@@ -79,6 +79,17 @@ connected yet: without `--fake` nothing is checked and nobody wins, and with `--
 verdicts and scores are made up. Their interfaces are in `checkers.py`, and
 `AppContext.build_debate_host` is the place to plug them in.
 
+The players read a short **summary** of the debate and the opponent's last speech. With
+`--memory trimming` they read only the last 2 speeches, word for word. To compare the two:
+
+```bash
+uv run python -m arena.main compare-memory
+```
+
+It gives both memories the same 8 speeches, which have 16 known points, and prints how
+many points the next player can still see, how many words it reads and the time spent.
+It shows what is remembered, not which memory makes a player debate better.
+
 ## Configuration
 
 Settings come from the environment and from `.env`. Variables set in the environment take

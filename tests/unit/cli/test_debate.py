@@ -4,7 +4,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from arena.cli.debate import DebateCommand, parse_rounds
+from arena.cli.debate import DebateCommand, parse_positive_number
+from arena.debate.models import MemoryKind
 from tests.unit.debate.pretend import (
     PretendChecker,
     PretendJudge,
@@ -30,10 +31,14 @@ class TestDebateCommand:
 
         await DebateCommand().execute(
             app_context_mock,
-            argument_parser.parse_args(["Ban cars.", "--rounds", "1", "--fake"]),
+            argument_parser.parse_args(
+                ["Ban cars.", "--rounds", "1", "--fake", "--memory", "trimming"]
+            ),
         )
 
-        app_context_mock.build_debate_host.assert_called_once_with(use_fakes=True)
+        app_context_mock.build_debate_host.assert_called_once_with(
+            use_fakes=True, memory_kind=MemoryKind.TRIMMING
+        )
         output = capsys.readouterr().out
         assert "Motion: Ban cars." in output
         assert output.count("=== PRO, opening ===") == 1
@@ -44,4 +49,4 @@ class TestDebateCommand:
     @pytest.mark.parametrize("text", ["0", "-1", "two", "1.5"])
     def test_wrong_rounds_are_refused(self, text: str) -> None:
         with pytest.raises(ArgumentTypeError):
-            parse_rounds(text)
+            parse_positive_number(text)

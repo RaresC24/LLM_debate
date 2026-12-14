@@ -11,7 +11,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
 from arena.debate.checkers import DebateJudge, FactChecker, InsultChecker
-from arena.debate.memory import build_context
+from arena.debate.memory import MemoryStrategy, build_context
 from arena.debate.models import (
     AnswerReplyModel,
     CheckedClaimModel,
@@ -55,14 +55,6 @@ class DebatePlayer(Protocol):
         ...
 
 
-class SummaryWriter(Protocol):
-    """Anything that keeps the summary: `DebateMemory`, or a pretend one."""
-
-    async def update_summary(self, motion: str, summary: str, turn: TurnModel) -> str:
-        """Add the newest speech to the summary."""
-        ...
-
-
 class DebateHost:
     """
     Runs a debate: decides what happens next and saves after every step.
@@ -78,7 +70,7 @@ class DebateHost:
     def __init__(
         self,
         players: Mapping[Side, DebatePlayer],
-        memory: SummaryWriter,
+        memory: MemoryStrategy,
         fact_checker: FactChecker,
         insult_checker: InsultChecker,
         judge: DebateJudge,
@@ -86,7 +78,7 @@ class DebateHost:
     ) -> None:
         """
         :param players: The player of each side
-        :param memory: Keeps the summary the players read
+        :param memory: Decides what the players remember
         :param fact_checker: Checks every speech, and every defence
         :param insult_checker: Looks for insults in every speech
         :param judge: Scores the arguments at the end
@@ -186,7 +178,11 @@ class DebateHost:
         """The next player gives a speech."""
         side = self._get_next_side(state)
         context = build_context(
-            side, state["summary"], self._load_turns(state), self._load_claims(state)
+            self._memory,
+            side,
+            state["summary"],
+            self._load_turns(state),
+            self._load_claims(state),
         )
         turn = await self._players[side].speak(
             state["motion"],
@@ -298,7 +294,12 @@ class DebateHost:
         setup = (
             [
                 type(part).__name__
-                for part in (self._fact_checker, self._insult_checker, self._judge)
+                for part in (
+                    self._memory,
+                    self._fact_checker,
+                    self._insult_checker,
+                    self._judge,
+                )
             ],
             list(DebateState.__annotations__),
             list(CheckedClaimModel.model_fields),
