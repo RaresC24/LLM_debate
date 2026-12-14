@@ -1,5 +1,6 @@
 from enum import StrEnum
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -82,6 +83,20 @@ class HttpClientSettings(BaseModel):
     )
 
 
+class DebateSettings(BaseModel):
+    """The debate: who plays, and where it is saved."""
+
+    model_name: str = Field(
+        default="qwen3.5-4b",
+        min_length=1,
+        description="Model of both players and of the summary",
+    )
+    save_file: Path = Field(
+        default=Path("runs/debates.sqlite"),
+        description="SQLite file of the saved debates, relative to the working folder",
+    )
+
+
 class AppSettings(BaseSettings):
     """
     Every setting of the app, read from the environment and `.env`.
@@ -112,6 +127,9 @@ class AppSettings(BaseSettings):
     llm: LlmSettings = Field(default_factory=LlmSettings, description="Model server")
     http_client: HttpClientSettings = Field(
         default_factory=HttpClientSettings, description="Outbound HTTP requests"
+    )
+    debate: DebateSettings = Field(
+        default_factory=DebateSettings, description="Players and saved debates"
     )
 
 

@@ -5,6 +5,17 @@ from typing import Self
 from arena.config.logging import get_logger
 from arena.config.settings import AppSettings
 from arena.database.database import Database
+from arena.debate.checkers import (
+    FakeFactChecker,
+    FakeInsultChecker,
+    FakeJudge,
+    NoFactChecker,
+    NoInsultChecker,
+    NoJudge,
+)
+from arena.debate.host import DebateHost
+from arena.debate.memory import DebateMemory
+from arena.debate.players import Player
 from arena.helper.http_client import HttpClient
 from arena.helper.llm_client import LlmClient
 from arena.services.health import HealthService
@@ -81,3 +92,26 @@ class AppContext:
         :return: A health service over this context's stores
         """
         return HealthService(self._app_settings.app, self._database, self._vector_store)
+
+    def build_debate_host(self, use_fakes: bool) -> DebateHost:
+        """
+        Build the host that runs a debate. The real fact-checker, insult check and
+        judge are plugged in here.
+
+        :param use_fakes: Use made-up verdicts and scores, only for testing; without
+            them nothing is checked and nobody wins
+        :return: A host that uses this context's model client
+        """
+        debate_settings = self._app_settings.debate
+        model_name = debate_settings.model_name
+        return DebateHost(
+            players={
+                "PRO": Player("PRO", self._llm_client, model_name),
+                "CON": Player("CON", self._llm_client, model_name),
+            },
+            memory=DebateMemory(self._llm_client, model_name),
+            fact_checker=FakeFactChecker() if use_fakes else NoFactChecker(),
+            insult_checker=FakeInsultChecker() if use_fakes else NoInsultChecker(),
+            judge=FakeJudge() if use_fakes else NoJudge(),
+            save_file=debate_settings.save_file,
+        )

@@ -8,12 +8,15 @@ dependencies = [
     "aiosqlite>=0.22.1",
     "alembic>=1.20.1",
     "httpx>=0.29.0",
+    "langgraph>=1.2",
+    "langgraph-checkpoint-sqlite>=3.2",
     "loguru>=0.8.0",
     "mcp>=2.3.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
     "qdrant-client>=1.20.1",
     "sqlalchemy[asyncio]>=2.1.10",
+    "streamlit>=1.50",
 ]
 
 [dependency-groups]

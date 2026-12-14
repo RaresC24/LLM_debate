@@ -46,6 +46,8 @@ in PowerShell or bash.
 | `make downgrade-one` / `make downgrade-all` | `uv run alembic downgrade -1` / `... base` | undo the last migration or every one |
 | `make health` | `uv run python -m arena.main health` | check that the database and Qdrant answer |
 | `make mcp-server` | `uv run python -m arena.main mcp-server` | serve the `debate-tools` MCP server over stdio |
+| `make debate` | `uv run python -m arena.main debate` | run one debate and print it; see Debates |
+| `make demo` | `uv run streamlit run app/demo.py` | open the demo page: a live debate, or a replay |
 
 `uv run python -m arena.main --help` lists the app's own commands.
 
@@ -54,6 +56,28 @@ Before pushing, run `make format`, then `make check`. CI runs the same checks.
 An MCP client starts the server with the command
 `uv run --directory <path to this repository> python -m arena.main mcp-server`. Logs go to
 stderr, because the protocol uses stdout.
+
+## Debates
+
+`uv run python -m arena.main debate "<motion>" --rounds 3` runs a debate between two
+players on the model server; the database and Qdrant aren't needed. The code is in
+`src/arena/debate/`. `host.py` runs these steps and saves after each one:
+
+```text
+answer -> speak -> check -> remember -> answer -> speak -> ... -> answer -> judge
+```
+
+- **answer:** the next player retracts or defends, once, each of its refuted claims
+- **speak:** it gives a speech, knowing the summary, the last speech and the refuted claims
+- **check:** the fact-checker and the insult check read the speech
+- **remember:** the summary is updated
+- **judge:** the judge scores the arguments and `scoring.py` computes the winner
+
+The same command continues a debate that stopped, or shows a finished one again. `--new`
+starts it over. The fact-checker (P4), the insult check (P3) and the judge (P6) aren't
+connected yet: without `--fake` nothing is checked and nobody wins, and with `--fake` the
+verdicts and scores are made up. Their interfaces are in `checkers.py`, and
+`AppContext.build_debate_host` is the place to plug them in.
 
 ## Configuration
 
@@ -73,6 +97,8 @@ priority. Groups nest with `__`.
 | `LLM__API_KEY` | unset | API key of the model server; unset for local ones |
 | `LLM__TIMEOUT_SECONDS` | `300` | Timeout of one model call |
 | `HTTP_CLIENT__TIMEOUT_SECONDS` | `30` | Default timeout of outbound requests |
+| `DEBATE__MODEL_NAME` | `qwen3.5-4b` | Model of the debaters, as the model server names it |
+| `DEBATE__SAVE_FILE` | `runs/debates.sqlite` | SQLite file of the saved debates |
 
 ## Errors
 

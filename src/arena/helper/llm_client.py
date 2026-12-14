@@ -79,6 +79,7 @@ class LlmClient:
         llm_messages: Sequence[LlmMessageModel],
         temperature: float | None = None,
         seed: int | None = None,
+        reasoning_effort: str | None = None,
     ) -> AnswerModelT:
         """
         Ask a model for an answer that matches a Pydantic model, and validate it.
@@ -92,6 +93,7 @@ class LlmClient:
         :param llm_messages: The chat, oldest message first
         :param temperature: Sampling temperature; None uses the server's default
         :param seed: Sampling seed, for an answer that can be repeated
+        :param reasoning_effort: How much the model thinks first; "none" turns it off
         :return: The validated answer
         :raises AppException: LLM_OUTPUT_INVALID when no attempt gives a valid
             answer; EXTERNAL_SERVICE_UNREACHABLE when the model server isn't running;
@@ -102,6 +104,7 @@ class LlmClient:
             messages=list(llm_messages),
             temperature=temperature,
             seed=seed,
+            reasoning_effort=reasoning_effort,
             response_format=self._build_response_format(answer_model_type),
         )
         for attempt in range(1, LLM_MAX_OUTPUT_ATTEMPTS + 1):
