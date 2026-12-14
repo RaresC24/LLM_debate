@@ -48,6 +48,7 @@ class TestDebateResources:
         assert {prompt.name for prompt in listed_prompts.prompts} == {
             "debater_v1",
             "verifier_v1",
+            "verifier_v2",
             "judge_v1",
         }
 
@@ -171,15 +172,22 @@ class TestRolePrompts:
             '"Ban cars in city centres."'
         )
 
-    @pytest.mark.parametrize("prompt_name", ["verifier_v1", "judge_v1"])
+    @pytest.mark.parametrize(
+        ("prompt_name", "arguments"),
+        [
+            ("verifier_v1", {"motion": "M."}),
+            ("verifier_v2", {"motion": "M.", "debate_id": "d1"}),
+            ("judge_v1", {"motion": "M."}),
+        ],
+    )
     @pytest.mark.asyncio
     async def test_every_placeholder_of_the_other_prompts_is_filled(
-        self, migrated_database: Database, prompt_name: str
+        self, migrated_database: Database, prompt_name: str, arguments: dict[str, str]
     ) -> None:
         server = build_debate_tools_server(migrated_database)
 
         async with Client(server.mcp_server) as client:
-            prompt_result = await client.get_prompt(prompt_name, {"motion": "M."})
+            prompt_result = await client.get_prompt(prompt_name, arguments)
 
         (message,) = prompt_result.messages
         assert message.content.type == "text"

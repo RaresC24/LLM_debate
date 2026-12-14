@@ -18,6 +18,7 @@ from arena.services.fake_debate_tools import (
     build_fake_debate_tool_backends,
 )
 from arena.services.ledger import LedgerService
+from arena.services.source_log import SourceLog
 from arena.services.write_token import WriteTokenService
 
 CHECK_HEALTH_TOOL = "check_health"
@@ -47,6 +48,7 @@ def build_debate_tools_server(
     app_context_mock = MagicMock()
     app_context_mock.build_health_service.return_value = health_service_mock
     app_context_mock.debate_tool_backends = build_fake_debate_tool_backends()
+    app_context_mock.source_log = SourceLog()
     app_context_mock.build_ledger_service.side_effect = lambda: LedgerService(
         migrated_database
     )
@@ -285,6 +287,14 @@ class TestDebateToolsServer:
     ) -> None:
         claim_text = "France gets 80% of its electricity from nuclear power."
         async with Client(debate_tools_server.mcp_server) as client:
+            await client.call_tool(
+                "retrieve_evidence",
+                {
+                    "query": "France nuclear electricity",
+                    "motion_id": FAKE_MOTION_ID,
+                    "debate_id": "d1",
+                },
+            )
             add_result = await client.call_tool(
                 "ledger_add",
                 {

@@ -108,6 +108,7 @@ class DebateToolsServer:
         for prompt_handler in (
             prompts.debater_v1,
             prompts.verifier_v1,
+            prompts.verifier_v2,
             prompts.judge_v1,
         ):
             self._mcp_server.prompt(

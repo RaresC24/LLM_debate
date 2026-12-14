@@ -63,9 +63,13 @@ async def ledger_add(
     """
     Record your verdict on a claim checked for the first time.
 
-    Fails when the claim is already recorded: use ledger_update to change it.
+    Every quote must be word for word from a passage or page you retrieved or
+    fetched with this debate_id. Fails when the claim is already recorded: use
+    ledger_update to change it.
     """
-    ledger_service = context.request_context.lifespan_context.build_ledger_service()
+    lifespan_context = context.request_context.lifespan_context
+    lifespan_context.source_log.check_quotes(debate_id, verdict.quotes, verdict.urls)
+    ledger_service = lifespan_context.build_ledger_service()
     return await ledger_service.add(
         LedgerAddRequestModel(
             debate_id=debate_id,
@@ -99,9 +103,15 @@ async def ledger_update(
     Change a recorded claim: a new verdict after a recheck, or a new status when the
     debater retracts it or a defence overturns or upholds it.
 
-    The earlier version stays in the entry's history.
+    The earlier version stays in the entry's history. A new verdict's quotes must be
+    from sources retrieved or fetched with this debate_id.
     """
-    ledger_service = context.request_context.lifespan_context.build_ledger_service()
+    lifespan_context = context.request_context.lifespan_context
+    if verdict is not None:
+        lifespan_context.source_log.check_quotes(
+            debate_id, verdict.quotes, verdict.urls
+        )
+    ledger_service = lifespan_context.build_ledger_service()
     return await ledger_service.update(
         LedgerUpdateRequestModel(
             debate_id=debate_id,

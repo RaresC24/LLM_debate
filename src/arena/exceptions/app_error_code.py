@@ -105,6 +105,16 @@ class AppErrorCode(Enum):
         "The toxicity guardrail can't run.",
     )
 
+    # 17000 evidence checks
+    QUOTE_NOT_GROUNDED = (
+        17000,
+        "A quote is in no source retrieved or fetched in this debate.",
+    )
+    QUOTE_IS_INJECTION = (
+        17001,
+        "A quote repeats an instruction planted in a web page, not evidence.",
+    )
+
     def __init__(self, code: int, message: str) -> None:
         """
         :param code: Stable number logs and results refer to

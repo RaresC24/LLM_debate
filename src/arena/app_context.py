@@ -21,6 +21,7 @@ from arena.services.guardrail import (
 )
 from arena.services.health import HealthService
 from arena.services.ledger import LedgerService
+from arena.services.source_log import SourceLog
 from arena.services.write_token import WriteTokenService
 from arena.vector_store.vector_store import VectorStore
 
@@ -63,6 +64,7 @@ class AppContext:
         self._llm_client = llm_client
         self._debate_tool_backends = debate_tool_backends
         self._toxicity_classifier = toxicity_classifier
+        self._source_log = SourceLog()
 
     @classmethod
     @asynccontextmanager
@@ -103,6 +105,11 @@ class AppContext:
                 cls._build_toxicity_classifier(app_settings, llm_client),
             )
             logger.info("Shutting down {}", app_settings.app.name)
+
+    @property
+    def source_log(self) -> SourceLog:
+        """Every source the verifier received, per debate, to check its quotes."""
+        return self._source_log
 
     @property
     def debate_tool_backends(self) -> DebateToolBackends:

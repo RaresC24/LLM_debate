@@ -32,6 +32,12 @@ def verifier_v1(motion: str) -> str:
     return render_prompt("verifier_v1", motion=motion)
 
 
+def verifier_v2(motion: str, debate_id: str) -> str:
+    """System prompt of the verifier (v2): v1, plus passing the debate id so quotes
+    can be checked, and how untrusted and injected web text is marked."""
+    return render_prompt("verifier_v2", motion=motion, debate_id=debate_id)
+
+
 def judge_v1(motion: str) -> str:
     """System prompt of the judge (v1): score the anonymised transcript with the
     rubric, then read the ledger for the summary."""
