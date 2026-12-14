@@ -67,16 +67,19 @@ page fails with 13006 and keeps the motion's older file. `data/research/` holds 
 scraped pages, so it is gitignored.
 
 `load-motions` reads two IBM Debater datasets you download yourself (both are listed on
-https://research.ibm.com/haifa/dept/vst/debating_data.shtml, under CC-BY-SA); `data/raw/` is
-gitignored:
+https://research.ibm.com/haifa/dept/vst/debating_data.shtml, under CC-BY-SA; IBM now gives
+access on request); `data/raw/` is gitignored:
 
 - **ArgKP-2021**, the Key Point Analysis 2021 shared task's data (31 topics with expert key
-  points): put its `key_points_train.csv`, `key_points_dev.csv` and `key_points_test.csv` in
-  `data/raw/argkp/` (any subfolder; `--argkp-directory` names another folder). Each needs the
-  columns `key_point_id`, `key_point`, `topic` and `stance` (`1` pro, `-1` con).
-- **Claim Stance** (55 topics with claims): put its CSV at
-  `data/raw/claim_stance/claim_stance_dataset_v1.csv` (`--claim-stance-file` names another
-  file). It needs the column `topicText`.
+  points). Its GitHub repository (`IBM/KPA_2021_shared_task`) is offline; Software Heritage
+  keeps the release (https://archive.softwareheritage.org, search `KPA_2021_shared_task`).
+  Put its `kpm_data/` and `test_data/` folders in `data/raw/argkp/` (`--argkp-directory` names
+  another folder); `load-motions` reads every `key_points_*.csv` in them, each with the columns
+  `key_point_id`, `key_point`, `topic` and `stance` (`1` pro, `-1` con).
+- **Claim Stance** (55 topics with claims), from
+  https://huggingface.co/datasets/ibm-research/claim_stance: put its `train.csv` and `test.csv`
+  in `data/raw/claim_stance/` (`--claim-stance-files` names other files). Each needs the
+  column `topicText`.
 
 Each topic becomes a motion (a topic in both datasets is kept once, as ArgKP's). Five motions,
 drawn with a fixed seed, form the dev split for tuning and the rest the test split, so the same

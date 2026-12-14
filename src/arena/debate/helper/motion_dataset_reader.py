@@ -1,6 +1,6 @@
 import asyncio
 import csv
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -66,18 +66,18 @@ class MotionDatasetReader:
         )
 
     async def list_claim_stance_motions(
-        self, claim_stance_file: Path
+        self, claim_stance_files: Sequence[Path]
     ) -> list[MotionModel]:
         """
         Read every Claim Stance topic as a motion.
 
-        :param claim_stance_file: The dataset's CSV file
+        :param claim_stance_files: The dataset's CSV files, one per split
         :return: The motions, once each, in the order their topics first appear
-        :raises AppException: MOTION_DATASET_INVALID when the file can't be read,
+        :raises AppException: MOTION_DATASET_INVALID when a file can't be read,
             lacks the topic column or has a row without a topic
         """
         return await asyncio.to_thread(
-            self._list_claim_stance_motions_blocking, claim_stance_file
+            self._list_claim_stance_motions_blocking, claim_stance_files
         )
 
     @classmethod
@@ -109,19 +109,23 @@ class MotionDatasetReader:
 
     @classmethod
     def _list_claim_stance_motions_blocking(
-        cls, claim_stance_file: Path
+        cls, claim_stance_files: Sequence[Path]
     ) -> list[MotionModel]:
-        """Read the topics of the claim rows, blocking the calling thread."""
+        """Read the topics of every file's claim rows, blocking the calling thread."""
         motion_models: dict[str, MotionModel] = {}
-        for line_number, csv_row in cls._list_csv_rows(
-            claim_stance_file, (CLAIM_STANCE_TOPIC_COLUMN,)
-        ):
-            motion_model = MotionModel.build_from_motion_text(
-                cls._find_value(
-                    claim_stance_file, line_number, csv_row, CLAIM_STANCE_TOPIC_COLUMN
+        for claim_stance_file in claim_stance_files:
+            for line_number, csv_row in cls._list_csv_rows(
+                claim_stance_file, (CLAIM_STANCE_TOPIC_COLUMN,)
+            ):
+                motion_model = MotionModel.build_from_motion_text(
+                    cls._find_value(
+                        claim_stance_file,
+                        line_number,
+                        csv_row,
+                        CLAIM_STANCE_TOPIC_COLUMN,
+                    )
                 )
-            )
-            motion_models.setdefault(motion_model.motion_text, motion_model)
+                motion_models.setdefault(motion_model.motion_text, motion_model)
         return list(motion_models.values())
 
     @staticmethod

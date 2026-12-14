@@ -8,7 +8,10 @@ from arena.config.logging import get_logger
 logger = get_logger(__name__)
 
 ARGKP_DIRECTORY = Path("data/raw/argkp")
-CLAIM_STANCE_FILE = Path("data/raw/claim_stance/claim_stance_dataset_v1.csv")
+CLAIM_STANCE_FILES = (
+    Path("data/raw/claim_stance/train.csv"),
+    Path("data/raw/claim_stance/test.csv"),
+)
 MOTION_FILE = Path("data/motions.jsonl")
 G5_COVERAGE_FILE = Path("data/golden/g5_coverage.jsonl")
 
@@ -45,11 +48,15 @@ class LoadMotionsCommand(Command):
             f"{ARGKP_DIRECTORY.as_posix()}",
         )
         argument_parser.add_argument(
-            "--claim-stance-file",
+            "--claim-stance-files",
             type=Path,
-            default=CLAIM_STANCE_FILE,
+            nargs="+",
+            default=list(CLAIM_STANCE_FILES),
             metavar="PATH",
-            help=f"Claim Stance's CSV file. Default: {CLAIM_STANCE_FILE.as_posix()}",
+            help="Claim Stance's CSV files, one per split. Default: "
+            + " ".join(
+                claim_stance_file.as_posix() for claim_stance_file in CLAIM_STANCE_FILES
+            ),
         )
 
     async def execute(self, app_context: AppContext, arguments: Namespace) -> None:
@@ -64,7 +71,7 @@ class LoadMotionsCommand(Command):
         """
         load_summary = await app_context.build_motion_service().load_motions(
             arguments.argkp_directory,
-            arguments.claim_stance_file,
+            arguments.claim_stance_files,
             MOTION_FILE,
             G5_COVERAGE_FILE,
         )

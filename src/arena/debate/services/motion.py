@@ -43,7 +43,7 @@ class MotionService:
     async def load_motions(
         self,
         argkp_directory: Path,
-        claim_stance_file: Path,
+        claim_stance_files: Sequence[Path],
         motion_file: Path,
         key_point_file: Path,
     ) -> MotionLoadSummaryModel:
@@ -58,7 +58,7 @@ class MotionService:
         is written, and each replaces its older version.
 
         :param argkp_directory: Folder holding ArgKP-2021's key-point files
-        :param claim_stance_file: Claim Stance's CSV file
+        :param claim_stance_files: Claim Stance's CSV files, one per split
         :param motion_file: JSON-lines file for the motions
         :param key_point_file: JSON-lines file for golden set G5
         :return: How many motions and key points were written
@@ -73,7 +73,7 @@ class MotionService:
         )
         claim_stance_motions = (
             await self._motion_dataset_reader.list_claim_stance_motions(
-                claim_stance_file
+                claim_stance_files
             )
         )
         dataset_motions = self._build_dataset_motions(

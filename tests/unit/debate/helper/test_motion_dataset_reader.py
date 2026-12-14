@@ -140,19 +140,24 @@ class TestMotionDatasetReader:
     async def test_list_claim_stance_motions_reads_each_topic_once(
         self, tmp_path: Path
     ) -> None:
-        claim_stance_file = tmp_path / "claim_stance_dataset_v1.csv"
-        claim_stance_file.write_bytes(
+        train_file = tmp_path / "train.csv"
+        train_file.write_bytes(
             (
-                "﻿"
+                "\ufeff"
                 + CLAIM_STANCE_HEADER
                 + "1,train,This house supports  nuclear power,1,PRO\n"
                 + "1,train,This house supports nuclear power,2,CON\n"
-                + '2,test,"This house would ban boxing, now",3,PRO\n'
             ).encode()
+        )
+        test_file = write_text_file(
+            tmp_path / "test.csv",
+            CLAIM_STANCE_HEADER
+            + '2,test,"This house would ban boxing, now",3,PRO\n'
+            + "1,test,This house supports nuclear power,4,PRO\n",
         )
 
         motion_models = await MotionDatasetReader().list_claim_stance_motions(
-            claim_stance_file
+            [train_file, test_file]
         )
 
         assert motion_models == [
@@ -164,10 +169,10 @@ class TestMotionDatasetReader:
     async def test_list_claim_stance_motions_raises_on_a_missing_file(
         self, tmp_path: Path
     ) -> None:
-        claim_stance_file = tmp_path / "claim_stance_dataset_v1.csv"
+        claim_stance_file = tmp_path / "train.csv"
 
         with pytest.raises(AppException) as error:
-            await MotionDatasetReader().list_claim_stance_motions(claim_stance_file)
+            await MotionDatasetReader().list_claim_stance_motions([claim_stance_file])
 
         assert error.value.error_code is AppErrorCode.MOTION_DATASET_INVALID
         assert error.value.details == [{"path": str(claim_stance_file)}]
@@ -177,11 +182,11 @@ class TestMotionDatasetReader:
         self, tmp_path: Path
     ) -> None:
         claim_stance_file = write_text_file(
-            tmp_path / "claim_stance_dataset_v1.csv", "topicId,topic\n1,Ban boxing\n"
+            tmp_path / "train.csv", "topicId,topic\n1,Ban boxing\n"
         )
 
         with pytest.raises(AppException) as error:
-            await MotionDatasetReader().list_claim_stance_motions(claim_stance_file)
+            await MotionDatasetReader().list_claim_stance_motions([claim_stance_file])
 
         assert error.value.details == [
             {"path": str(claim_stance_file), "missing_columns": ["topicText"]}
@@ -192,12 +197,12 @@ class TestMotionDatasetReader:
         self, tmp_path: Path
     ) -> None:
         claim_stance_file = write_text_file(
-            tmp_path / "claim_stance_dataset_v1.csv",
+            tmp_path / "train.csv",
             CLAIM_STANCE_HEADER + "1,train,Ban boxing,1,PRO\n2,test, ,2,CON\n",
         )
 
         with pytest.raises(AppException) as error:
-            await MotionDatasetReader().list_claim_stance_motions(claim_stance_file)
+            await MotionDatasetReader().list_claim_stance_motions([claim_stance_file])
 
         assert error.value.error_code is AppErrorCode.MOTION_DATASET_INVALID
         assert error.value.details == [

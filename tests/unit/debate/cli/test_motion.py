@@ -20,17 +20,18 @@ class TestLoadMotionsCommand:
         arguments = build_argument_parser().parse_args([])
 
         assert arguments.argkp_directory == Path("data/raw/argkp")
-        assert arguments.claim_stance_file == Path(
-            "data/raw/claim_stance/claim_stance_dataset_v1.csv"
-        )
+        assert arguments.claim_stance_files == [
+            Path("data/raw/claim_stance/train.csv"),
+            Path("data/raw/claim_stance/test.csv"),
+        ]
 
     def test_add_arguments_reads_other_dataset_paths(self) -> None:
         arguments = build_argument_parser().parse_args(
-            ["--argkp-directory", "kpa", "--claim-stance-file", "cs.csv"]
+            ["--argkp-directory", "kpa", "--claim-stance-files", "cs.csv"]
         )
 
         assert arguments.argkp_directory == Path("kpa")
-        assert arguments.claim_stance_file == Path("cs.csv")
+        assert arguments.claim_stance_files == [Path("cs.csv")]
 
     @pytest.mark.asyncio
     async def test_execute_writes_the_motion_and_g5_files(self) -> None:
@@ -51,7 +52,10 @@ class TestLoadMotionsCommand:
 
         motion_service_mock.load_motions.assert_awaited_once_with(
             Path("data/raw/argkp"),
-            Path("data/raw/claim_stance/claim_stance_dataset_v1.csv"),
+            [
+                Path("data/raw/claim_stance/train.csv"),
+                Path("data/raw/claim_stance/test.csv"),
+            ],
             Path("data/motions.jsonl"),
             Path("data/golden/g5_coverage.jsonl"),
         )

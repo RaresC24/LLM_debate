@@ -21,7 +21,10 @@ from arena.models.motion import (
 )
 
 ARGKP_DIRECTORY = Path("raw/argkp")
-CLAIM_STANCE_FILE = Path("raw/claim_stance.csv")
+CLAIM_STANCE_FILES = [
+    Path("raw/claim_stance/train.csv"),
+    Path("raw/claim_stance/test.csv"),
+]
 MOTION_FILE = Path("out/motions.jsonl")
 KEY_POINT_FILE = Path("out/g5_coverage.jsonl")
 ARGKP_TOPICS = [f"We should ban practice {index}" for index in range(4)]
@@ -63,7 +66,7 @@ async def load_dataset_motions(
     motion_service: MotionService, json_lines_file_helper_mock: AsyncMock
 ) -> list[DatasetMotionModel]:
     await motion_service.load_motions(
-        ARGKP_DIRECTORY, CLAIM_STANCE_FILE, MOTION_FILE, KEY_POINT_FILE
+        ARGKP_DIRECTORY, CLAIM_STANCE_FILES, MOTION_FILE, KEY_POINT_FILE
     )
     return json_lines_file_helper_mock.write_json_lines.await_args_list[-2].args[1]
 
@@ -111,7 +114,7 @@ class TestMotionService:
         )
 
         load_summary = await motion_service.load_motions(
-            ARGKP_DIRECTORY, CLAIM_STANCE_FILE, MOTION_FILE, KEY_POINT_FILE
+            ARGKP_DIRECTORY, CLAIM_STANCE_FILES, MOTION_FILE, KEY_POINT_FILE
         )
 
         motion_write, key_point_write = (
@@ -133,7 +136,7 @@ class TestMotionService:
             ARGKP_DIRECTORY
         )
         motion_dataset_reader_mock.list_claim_stance_motions.assert_awaited_once_with(
-            CLAIM_STANCE_FILE
+            CLAIM_STANCE_FILES
         )
         assert load_summary == MotionLoadSummaryModel(
             motion_file=MOTION_FILE,
@@ -196,7 +199,7 @@ class TestMotionService:
 
         with pytest.raises(AppException) as error:
             await motion_service.load_motions(
-                ARGKP_DIRECTORY, CLAIM_STANCE_FILE, MOTION_FILE, KEY_POINT_FILE
+                ARGKP_DIRECTORY, CLAIM_STANCE_FILES, MOTION_FILE, KEY_POINT_FILE
             )
 
         assert error.value.error_code is AppErrorCode.MOTION_DATASET_INVALID
