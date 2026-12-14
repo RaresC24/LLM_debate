@@ -1,0 +1,86 @@
+{"motion_id":"e025d9bc-f554-5bf1-9178-4d5c69d7656b","motion_text":"We should abandon the use of school uniform","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"4f6e1ebf-c442-57d4-b77d-59dac0149ee2","motion_text":"We should abolish the right to keep and bear arms","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"0f191f6c-7af9-5675-8453-3c590f26e4a5","motion_text":"We should adopt an austerity regime","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"f6fd0e9e-30d4-5e38-a902-deb3af12a50c","motion_text":"We should end affirmative action","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"88c1bc6b-6acf-5ff9-bbc0-7ba52577c354","motion_text":"Assisted suicide should be a criminal offence","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"4c69c911-d5a6-5fc0-9977-1674a7e495fd","motion_text":"Homeschooling should be banned","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"71ab7e16-068a-5fc1-8d43-1d5615407a03","motion_text":"The vow of celibacy should be abandoned","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"a9724582-f7a0-5bf9-a248-0b7f8a2e59ce","motion_text":"We should abandon marriage","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"6ff9ee1f-135b-544d-bfe7-3bb5f1ce7c77","motion_text":"We should abolish capital punishment","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"e21e71b2-1531-5c0f-9aec-8fcce25f8563","motion_text":"We should abolish intellectual property rights","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"21a77e87-5fb0-5060-83fb-55870a5cca28","motion_text":"We should adopt atheism","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"0f240ce4-9015-5434-abfd-bd884d9e46b8","motion_text":"We should adopt libertarianism","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"ad852d06-d7a8-526c-bef8-5cd32d52648b","motion_text":"We should ban human cloning","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"44b159f8-528c-5199-9b26-c004dffe129a","motion_text":"We should ban private military companies","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"573eecfc-c518-53b4-a8d0-623d38f42577","motion_text":"We should ban the use of child actors","motion_dataset":"argkp","motion_split":"dev"}
+{"motion_id":"22fa7f37-9f7f-5b06-9d7d-21ac26c7015d","motion_text":"We should close Guantanamo Bay detention camp","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"77289e2e-7654-5366-a8f3-51cc48973244","motion_text":"We should end mandatory retirement","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"f7516b2f-1fdf-51ed-9a36-7632997fcc27","motion_text":"We should fight for the abolition of nuclear weapons","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"79b3878e-20ca-5856-bbb6-ee02908cd1f0","motion_text":"We should fight urbanization","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"1aa0b6fc-bd9f-5268-bff0-33afa82f11f9","motion_text":"We should introduce compulsory voting","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"710c874d-3528-545f-b364-b191cc389fab","motion_text":"We should legalize cannabis","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"b1c2e057-f99f-5601-b5bf-595d8d89c747","motion_text":"We should legalize prostitution","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"d150b550-78bb-516c-8312-b03184a78eda","motion_text":"We should legalize sex selection","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"f9e23854-cadc-5349-9af1-da597e4dfc83","motion_text":"We should prohibit flag burning","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"89738e33-21bf-5b2b-8373-ade66d4e7158","motion_text":"We should prohibit women in combat","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"34b23af2-7ef7-5ed1-b047-8c5ca7619ec6","motion_text":"We should subsidize journalism","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"4b50a71e-fa2f-5929-bd7e-a57d86c06009","motion_text":"We should subsidize space exploration","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"bac43970-7834-5d7f-8637-dfbe5dd83279","motion_text":"We should subsidize vocational education","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"efe84ec7-ca56-5aca-82a7-e436cafa0d60","motion_text":"Routine child vaccinations should be mandatory","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"8c1176cc-2655-5a72-ac4f-5c7a79a7943a","motion_text":"Social media platforms should be regulated by the government","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"f215bf2f-d664-55ff-ad3a-763b8bb190e4","motion_text":"The USA is a good country to live in","motion_dataset":"argkp","motion_split":"test"}
+{"motion_id":"88e5893e-e676-5958-b4b5-b8cfd33bc9fd","motion_text":"This house believes that open primaries are the most effective method of selecting candidates for elections","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"529ba853-59dc-5953-8d25-edef7967f13a","motion_text":"This house believes that the Catholic Church is justified in forbidding the use of barrier methods of contraception","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"c9ae6642-3bbb-550f-b608-bb64006fff50","motion_text":"This house supports raising the school leaving age to 18","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"995c12ba-35da-55ed-b6dc-e25765961d2a","motion_text":"This house believes that the leaking of military documents by Anat Kamm was justified","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"133c6ed4-8174-596c-9bc5-88c9e239a8f7","motion_text":"This house believes that states should not subsidize the growing of tobacco","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"ad6ab031-d4f5-51e6-9ecb-df2e15e5f189","motion_text":"This house believes that it is sometimes right for the government to restrict freedom of speech","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"18277766-282f-5e72-85d3-bb227930e015","motion_text":"This house would pass the American Jobs Act","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"32d48d52-8479-592b-a025-236083124b25","motion_text":"This house would fund education using a voucher scheme","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"92ce945f-5498-55e9-9c48-3ce478dbd57b","motion_text":"This house would abolish congressional earmarks","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"1c670242-20cb-50e4-b099-bc14c85c563f","motion_text":"This house believes all nations have a right to nuclear weapons","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"0de28fed-f936-5555-bfc4-0ba77902e1be","motion_text":"This house believes that Israel's 2008-2009 military operations against Gaza were justified","motion_dataset":"claim_stance","motion_split":"dev"}
+{"motion_id":"037c0722-587b-55e2-84aa-21ac3a2d5fb5","motion_text":"This house would build high rises for housing","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"2b834ce4-332b-5c07-bc3e-5f962ed89ab0","motion_text":"This house would criminalize blasphemy","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"4ca78693-19ed-5e46-ad42-7fc44df0f441","motion_text":"This house believes that Holocaust denial should be a criminal offence","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"b118e76d-bb82-5032-be1c-e3124e86b374","motion_text":"This house believes governments should choose open source software in order to encourage its use","motion_dataset":"claim_stance","motion_split":"dev"}
+{"motion_id":"73d25bc9-f8f2-5e4c-8149-1c0aa261e670","motion_text":"This house would disband ASEAN","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"c1a20282-184c-5c8c-8361-801fcca6ca14","motion_text":"This house would enforce term limits on the legislative branch of government","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"0d946ecd-0db6-5643-aa6b-db9ac5220567","motion_text":"This house would prohibit burning the stars and stripes","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"4d07c1d7-2b8d-5033-8365-f20ba8318ff6","motion_text":"This house would implement playoffs in collegiate level American football","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"3337d815-302e-5e69-a761-0bd13883b1d8","motion_text":"This house would unleash the free market","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"8f5596dc-c146-52e2-a235-97e44ca57145","motion_text":"This house believes that advertising is harmful","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"e4efbe06-27db-5089-adb2-6c2e288414e5","motion_text":"This house would never have children","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"0d67daeb-65f9-5955-b793-f378481972d0","motion_text":"This house would build hydroelectric dams","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"0d53a6d8-4a7b-5a13-9ead-1c7acbfb0e8c","motion_text":"This house supports the use of truth and reconciliation commissions","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"3fe322d9-a554-50d3-ab6b-29058f86392d","motion_text":"This house would promote democratization","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"75d83077-9b3f-5cfb-90e7-4e0b07442c08","motion_text":"This house believes that the sale of violent video games to minors should be banned","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"d04a4980-0e47-5082-83cb-0cbe7a49594a","motion_text":"This house supports the one-child policy of the republic of China","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"0e6fb680-2dd8-5fe5-a73f-5a47e57bbc9e","motion_text":"This house would permit the use of performance enhancing drugs in professional sports","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"0c5fe662-0f33-5c85-a2ba-0d11797dd887","motion_text":"This house would make physical education compulsory","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"3bff044c-7d9c-5422-ac02-c1ba32f95fe3","motion_text":"This house believes in the use of affirmative action","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"ab418e08-7433-5a95-8ade-4e2431bc68ae","motion_text":"This house would ban boxing","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"dd81d077-4698-5892-9b58-ccfd5160ccde","motion_text":"This house would embrace multiculturalism","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"ef48e826-9c7f-53a9-8c71-aa650553d4c4","motion_text":"This house would ban gambling","motion_dataset":"claim_stance","motion_split":"dev"}
+{"motion_id":"41c18090-16ff-5bf2-a1bd-740bef16f8a8","motion_text":"This house believes that the right to asylum should not be absolute","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"9f85b3c6-ef8f-58b8-80e9-247c84976e84","motion_text":"This house would abolish the monarchy","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"c7b724e0-681b-51e4-92ea-8a367ef104d4","motion_text":"This house would abolish all collective bargaining rights claimed by trades unions","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"61904235-c687-5328-9055-63f36479b9d3","motion_text":"This house would ban partial birth abortions","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"f032f42d-fb3c-5dbe-a31f-3884f0787304","motion_text":"This house would introduce year round schooling","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"4ca3be41-e9e5-50a2-942e-b3e8e461d92f","motion_text":"This house would subsidize poor communities","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"c6030614-80b8-5b3e-a345-73adf2f52c36","motion_text":"This house believes atheism is the only way","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"b3934b4d-8f56-5db9-a0a1-85e0b026e70d","motion_text":"This house would institute a mandatory retirement age","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"9bb065a8-2753-5cda-b93e-1e2dcc067e3a","motion_text":"This house believes that democratic governments should require voters to present photo identification at the polling station","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"68fa57ea-8aaf-5cd4-ae42-266d9d208389","motion_text":"This house would reintroduce national service","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"206fe409-f3ca-5e1a-a8a9-3d4356b35c4a","motion_text":"This house believes that housewives should be paid for their work","motion_dataset":"claim_stance","motion_split":"dev"}
+{"motion_id":"b684d16a-b3c0-5115-a914-3dd6213d4052","motion_text":"This house would abolish intellectual property rights","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"9dd35326-50f5-595b-bf15-05eb6983bffb","motion_text":"This house believes that wind power should be a primary focus of future energy supply","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"5cc8a740-4c97-5529-bd3e-5e1aadf60ffb","motion_text":"This house believes that endangered species should be protected","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"4b1420f6-5c2c-52f9-82b8-b3370a75f04c","motion_text":"This house believes that Europe should weaken its austerity measures to guarantee its citizens greater social support","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"f7475f72-3e9c-51e0-9516-17dcb3cb5c1c","motion_text":"This house would limit the right to bear arms","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"4b340d2a-4ec7-57db-be9d-9a0b07770697","motion_text":"This house believes that bribery is sometimes acceptable","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"5def7ac3-a7ce-5833-b811-ac0365237a7c","motion_text":"This house would re-engage with Myanmar","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"7f363117-61b4-56e4-a41a-32f3096381bb","motion_text":"This house would build the Keystone XL pipeline","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"78d02d2b-d10e-53f0-8f92-159f33a83c42","motion_text":"This house believes that Israel should lift the blockade of Gaza","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"93b2bc01-950a-5ab0-9c5f-6718b182ac05","motion_text":"This house would encourage the creation of private universities in the UK","motion_dataset":"claim_stance","motion_split":"test"}
+{"motion_id":"0480755e-cb94-52e7-a272-cdd3b773f517","motion_text":"This house would only teach abstinence for sex education in schools","motion_dataset":"claim_stance","motion_split":"test"}
