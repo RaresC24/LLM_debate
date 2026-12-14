@@ -167,7 +167,7 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 11001 | `DATABASE_QUERY_FAILED` | a database operation failed |
 | 12000 | `VECTOR_STORE_UNAVAILABLE` | Qdrant doesn't answer |
 | 12001 | `VECTOR_STORE_QUERY_FAILED` | a Qdrant operation failed |
-| 13000 | `SEARCH_PROVIDER_REQUEST_FAILED` | a search provider failed or answered in an unexpected shape, rate limits included |
+| 13000 | `SEARCH_PROVIDER_REQUEST_FAILED` | every search provider asked failed or answered in an unexpected shape, rate limits included (DuckDuckGo finding nothing counts, since it throttles the same way); a provider that fails while another answers is skipped and logged |
 | 13001 | `PAGE_URL_NOT_ALLOWED` | a page address, or a redirect hop, isn't http(s), has a non-public address (loopback, private, link-local, cloud metadata) or is, or a cached page was read from, a fact-check site while the blocklist is on |
 | 13002 | `PAGE_BLOCKED_BY_ROBOTS` | the site's robots.txt disallows the page |
 | 13003 | `PAGE_CONTENT_UNSUPPORTED` | the page is neither HTML nor PDF, or over 10 MB |

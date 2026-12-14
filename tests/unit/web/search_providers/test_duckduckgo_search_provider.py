@@ -9,7 +9,6 @@ from arena.exceptions.app_exception import AppException
 from arena.web.models.search import SearchProviderName, SearchResultModel
 from arena.web.search_providers.duckduckgo_search_provider import (
     DUCKDUCKGO_BACKEND,
-    DUCKDUCKGO_NO_RESULTS_MESSAGE,
     DuckDuckGoSearchProvider,
 )
 
@@ -67,16 +66,16 @@ class TestDuckDuckGoSearchProvider:
         assert (search_results[0].title, search_results[0].snippet) == ("", "")
 
     @pytest.mark.asyncio
-    async def test_find_search_results_returns_nothing_when_nothing_matches(
+    async def test_find_search_results_raises_when_nothing_matches(
         self, ddgs_mock: MagicMock
     ) -> None:
-        ddgs_mock.return_value.text.side_effect = DDGSException(
-            DUCKDUCKGO_NO_RESULTS_MESSAGE
-        )
+        ddgs_mock.return_value.text.side_effect = DDGSException("No results found.")
 
-        search_results = await DuckDuckGoSearchProvider().find_search_results(QUERY, 5)
+        with pytest.raises(AppException) as error:
+            await DuckDuckGoSearchProvider().find_search_results(QUERY, 5)
 
-        assert search_results == []
+        assert error.value.error_code is AppErrorCode.SEARCH_PROVIDER_REQUEST_FAILED
+        assert error.value.details == [{"provider_name": "duckduckgo"}]
 
     @pytest.mark.asyncio
     async def test_find_search_results_raises_when_rate_limited(
