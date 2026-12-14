@@ -29,8 +29,8 @@ def read_scoring() -> str:
 
 async def read_transcript(debate_id: str, context: Context[AppContext]) -> str:
     """Everything said in the debate so far, with each speaker's side."""
-    backends = context.request_context.lifespan_context.debate_tool_backends
-    transcript = await backends.transcript_reader.read(debate_id)
+    transcript_reader = context.request_context.lifespan_context.transcript_reader
+    transcript = await transcript_reader.read(debate_id)
     return render_transcript(transcript, {DebateSide.PRO: "PRO", DebateSide.CON: "CON"})
 
 
@@ -41,8 +41,8 @@ async def read_anonymised_transcript(
     The transcript with the sides hidden behind "Speaker 1" and "Speaker 2", for the
     judge. Which side is which depends on the debate id, not on who spoke first.
     """
-    backends = context.request_context.lifespan_context.debate_tool_backends
-    transcript = await backends.transcript_reader.read(debate_id)
+    transcript_reader = context.request_context.lifespan_context.transcript_reader
+    transcript = await transcript_reader.read(debate_id)
     speaker_labels = build_anonymous_speaker_labels(debate_id)
     return _SIDE_LABEL.sub(
         lambda match: speaker_labels[DebateSide(match.group(0))],

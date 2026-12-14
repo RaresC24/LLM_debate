@@ -13,7 +13,7 @@ from arena.config.logging import get_logger
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
 from arena.helper.telemetry import OpenSpan
-from arena.mcp import claims, evidence, health, ledger, prompts, resources, web
+from arena.mcp import health, ledger, prompts, rag, resources, web
 from arena.models.policy import AgentRole, AuditOutcome
 from arena.models.telemetry import SpanKind
 from arena.services.access_policy import (
@@ -66,12 +66,10 @@ class DebateToolsServer:
         )
         for tool_handler in (
             health.check_health,
-            evidence.retrieve_evidence,
-            evidence.factcheck_lookup,
-            web.web_search,
+            rag.retrieve_evidence,
+            rag.factcheck_lookup,
             web.fetch_page,
             web.ingest,
-            claims.extract_claims,
             ledger.ledger_lookup,
             ledger.ledger_add,
             ledger.ledger_update,

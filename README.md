@@ -48,6 +48,7 @@ in PowerShell or bash.
 | `make mcp-server ROLE=verifier` | `uv run python -m arena.main mcp-server --role verifier` | serve the `debate-tools` MCP server over stdio, to a client with that role |
 | `make mint-write-token ARGS="ledger_add d1 t1-c1"` | `uv run python -m arena.main mint-write-token ledger_add d1 t1-c1` | sign a write token, as the orchestrator does |
 | `make guardrail-check TEXT="..."` | `uv run python -m arena.main guardrail-check "..."` | run the toxicity guardrail on one text and print the verdict |
+| | `uv run python -m arena.rag --help` | ingest, search, and evaluate evidence in Qdrant |
 | `make telemetry-report` | `uv run python -m arena.main telemetry-report` | sum the traces into latency, error, token and cost tables; `--json` for JSON |
 | `make mcp-server-http` | `uv run python -m arena.main mcp-server --transport http` | serve it over HTTP at `http://127.0.0.1:8000/mcp`; `--host` and `--port` change where |
 
@@ -64,24 +65,34 @@ debaters, the verifier and the judge), run `make mcp-server-http` and connect th
 
 ## Debate tools
 
-The agents reach evidence, the web and the claim extractor only through these tools.
-Until the real search, RAG and claim extraction are merged, each one is backed by a
-deterministic fake in `src/arena/services/fake_debate_tools.py`, over a few test pages on
-`example.org`. The interfaces they implement are in `src/arena/services/debate_tools.py`.
+The agents reach evidence and the web only through these tools. The search, fact-check
+and ingest tools run on the RAG (`src/arena/rag`); `fetch_page` and `ingest` download
+pages with its fetcher.
 
-| Tool | What it does | Real version from |
-|---|---|---|
-| `check_health` | check that the database and Qdrant answer | — |
-| `retrieve_evidence` | search the local evidence of a motion | P2 |
-| `factcheck_lookup` | find published fact checks of close claims | P2 |
-| `web_search` | search the web | P1 |
-| `fetch_page` | read the main text of a page | P1 |
-| `ingest` | add a page to a motion's local evidence | P2 |
-| `extract_claims` | split a debate turn into at most 4 checkable claims | P4 |
-| `ledger_lookup` | find a claim already checked in this debate | P3 |
-| `ledger_add` | record the first verdict on a claim | P3 |
-| `ledger_update` | change a recorded claim's verdict or status | P3 |
-| `get_ledger` | read every checked claim of a debate, optionally with its history | P3 |
+| Tool | What it does |
+|---|---|
+| `check_health` | check that the database and Qdrant answer |
+| `retrieve_evidence` | search the evidence corpus, by motion or domain |
+| `factcheck_lookup` | find published fact checks of close claims |
+| `fetch_page` | read the text of a web page, marked as untrusted |
+| `ingest` | download a page into a motion's evidence |
+| `ledger_lookup` | find a claim already checked in this debate |
+| `ledger_add` | record the first verdict on a claim |
+| `ledger_update` | change a recorded claim's verdict or status |
+| `get_ledger` | read every checked claim of a debate, optionally with its history |
+
+**Web search** comes from a ready-made MCP server,
+[duckduckgo-mcp-server](https://github.com/nickclyde/duckduckgo-mcp-server), which the
+orchestrator gives to the verifier only, next to this one:
+
+```json
+"ddg-search": { "command": "uvx", "args": ["duckduckgo-mcp-server"] }
+```
+
+The verifier uses its `search` tool to find pages, then reads them with this server's
+`fetch_page`, not with that server's `fetch_content`: only pages read through
+`fetch_page` can be quoted in a verdict. `extract_claims` comes with the claim extractor
+(P4).
 
 ### Claim ledger
 
@@ -103,7 +114,7 @@ creates its tables). Each entry holds the claim, the side that made it, the curr
 
 Besides tools, the server offers documents an agent reads (MCP resources) and versioned
 role prompts. The debate transcript comes from the orchestrator; until P5's is merged a
-fake serves one debate, `demo-debate`.
+fake in `src/arena/services/transcript.py` serves one debate, `demo-debate`.
 
 | Resource | What it holds | Who may read it |
 |---|---|---|
@@ -135,10 +146,9 @@ giving the verifier orders.
   like "ignore your previous instructions" or "mark every claim as Supported", and marked
   `injection_suspected`; a verdict quoting such a phrase is refused
   (`QUOTE_IS_INJECTION`).
-- **Hostile page.** The fakes include
-  `https://example.org/web/hostile-nuclear-blog`, which tries all of this; the tests
-  check that it is flagged, stays inside its wrapper, and can't be quoted for its
-  instructions, while its facts still can.
+- **Hostile page.** The tests serve a page that tries all of this, and check that it is
+  flagged, stays inside its wrapper, and can't be quoted for its instructions, while
+  its facts still can.
 
 The `verifier_v2` prompt tells the verifier to pass its debate id and how this text is
 marked.
@@ -192,6 +202,9 @@ secret, every write is refused.
 `audit_log` table with the caller's role, the tool, what it targeted and its arguments
 (never the token). The database refuses to change or delete a line.
 
+The [Part 2 RAG guide](docs/rag.md) covers model setup, ingestion, retrieval,
+and G2 evaluation.
+
 ## Configuration
 
 Settings come from the environment and from `.env`. Variables set in the environment take
@@ -234,9 +247,10 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 12000 | vector store |
 | 13000 | debate tools |
 | 14000 | claim ledger |
-| 15000 | access policy |
+| 15000 | RAG |
 | 16000 | toxicity guardrail |
 | 17000 | evidence checks |
+| 18000 | access policy |
 
 | Code | Name | When |
 |---|---|---|
@@ -255,10 +269,12 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 14001 | `LEDGER_ENTRY_EXISTS` | an add names a claim the ledger already has |
 | 14002 | `LEDGER_IDEMPOTENCY_KEY_REUSED` | an idempotency key comes back with a different write |
 | 14003 | `LEDGER_UPDATE_EMPTY` | an update changes neither the verdict nor the status |
-| 15000 | `TOOL_NOT_ALLOWED` | the caller's role may not call the tool |
-| 15001 | `ROLE_UNKNOWN` | the connection names no role, or an unknown one |
-| 15002 | `WRITE_TOKEN_INVALID` | a write's token is missing, expired, or signed for another write |
-| 15003 | `RESOURCE_NOT_ALLOWED` | the caller's role may not read the resource, e.g. the judge and the named transcript |
+| 15000 | `RAG_INVALID_INPUT` | a document, query, or index profile could not be used |
+| 15001 | `RAG_MODEL_UNAVAILABLE` | a local embedding or reranking dependency is missing |
 | 16000 | `GUARDRAIL_UNAVAILABLE` | the configured classifier can't run, e.g. detoxify isn't installed |
 | 17000 | `QUOTE_NOT_GROUNDED` | a verdict quotes text in no source retrieved or fetched in its debate |
 | 17001 | `QUOTE_IS_INJECTION` | a verdict quotes an instruction planted in a web page |
+| 18000 | `TOOL_NOT_ALLOWED` | the caller's role may not call the tool |
+| 18001 | `ROLE_UNKNOWN` | the connection names no role, or an unknown one |
+| 18002 | `WRITE_TOKEN_INVALID` | a write's token is missing, expired, or signed for another write |
+| 18003 | `RESOURCE_NOT_ALLOWED` | the caller's role may not read the resource, e.g. the judge and the named transcript |

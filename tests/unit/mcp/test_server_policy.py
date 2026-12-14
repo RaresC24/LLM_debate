@@ -56,14 +56,14 @@ class TestDebateToolsServerPolicy:
         (audit_entry,) = await AuditLogService(migrated_database).list_latest(10)
 
         assert call_tool_result.is_error
-        assert "TOOL_NOT_ALLOWED (15000)" in get_text(list(call_tool_result.content))
+        assert "TOOL_NOT_ALLOWED (18000)" in get_text(list(call_tool_result.content))
         assert audit_entry.role is AgentRole.DEBATER
         assert audit_entry.outcome is AuditOutcome.REFUSED
         assert audit_entry.error_code == "TOOL_NOT_ALLOWED"
         assert "write_token" not in audit_entry.arguments
 
     @pytest.mark.asyncio
-    async def test_the_judge_cannot_search_the_web(
+    async def test_the_judge_cannot_read_web_pages(
         self, migrated_database: Database
     ) -> None:
         server = build_debate_tools_server(
@@ -72,7 +72,7 @@ class TestDebateToolsServerPolicy:
 
         async with Client(server.mcp_server) as client:
             call_tool_result = await client.call_tool(
-                "web_search", {"query": "France nuclear"}
+                "fetch_page", {"url": "https://example.org/web/flamanville-3"}
             )
 
         assert call_tool_result.is_error
@@ -91,7 +91,7 @@ class TestDebateToolsServerPolicy:
             ledger_result = await client.call_tool("get_ledger", {"debate_id": "d1"})
         (audit_entry,) = await AuditLogService(migrated_database).list_latest(10)
 
-        assert "WRITE_TOKEN_INVALID (15002)" in get_text(list(call_tool_result.content))
+        assert "WRITE_TOKEN_INVALID (18002)" in get_text(list(call_tool_result.content))
         assert ledger_result.structured_content == {"result": []}
         assert (audit_entry.outcome, audit_entry.scope) == (
             AuditOutcome.REFUSED,
@@ -156,7 +156,7 @@ class TestDebateToolsServerPolicy:
 
         assert (audit_entry.outcome, audit_entry.error_code) == (
             AuditOutcome.FAILED,
-            "PAGE_NOT_FOUND",
+            "EXTERNAL_REQUEST_FAILED",
         )
 
     @pytest.mark.asyncio
@@ -168,7 +168,7 @@ class TestDebateToolsServerPolicy:
         async with Client(server.mcp_server) as client:
             call_tool_result = await client.call_tool("get_ledger", {"debate_id": "d1"})
 
-        assert "ROLE_UNKNOWN (15001)" in get_text(list(call_tool_result.content))
+        assert "ROLE_UNKNOWN (18001)" in get_text(list(call_tool_result.content))
 
 
 class TestResolveRole:
@@ -215,7 +215,7 @@ class TestToolTraces:
 
         async with Client(server.mcp_server) as client:
             await client.call_tool("get_ledger", {"debate_id": "d1"})
-            await client.call_tool("web_search", {"query": "France nuclear"})
+            await client.call_tool("fetch_page", {"url": "https://example.org/a"})
         trace_recorder.close()
 
         spans = [
@@ -227,5 +227,5 @@ class TestToolTraces:
             for span in spans
         ] == [
             ("get_ledger", "judge", "d1", SpanStatus.OK, None),
-            ("web_search", "judge", None, SpanStatus.ERROR, "TOOL_NOT_ALLOWED"),
+            ("fetch_page", "judge", None, SpanStatus.ERROR, "TOOL_NOT_ALLOWED"),
         ]

@@ -5,7 +5,8 @@ For each turn, call extract_claims, then check each claim, cheapest source first
 1. ledger_lookup: a claim already checked in this debate keeps its verdict.
 2. factcheck_lookup: a professional fact check of the same claim.
 3. retrieve_evidence: the local evidence collected for this motion.
-4. web_search, then fetch_page: only when the local evidence isn't enough.
+4. search (the web search server), then fetch_page: only when the local evidence
+   isn't enough.
 
 Label each claim Supported, Refuted-minor, Refuted-major or Unverifiable, and quote the
 passages your verdict rests on word for word, with their page addresses. The server

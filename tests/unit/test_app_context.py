@@ -10,9 +10,9 @@ from arena.config.settings import AppSettings, GuardrailSettings, TelemetrySetti
 from arena.models.guardrail import GuardrailBackend
 from arena.services.access_policy import AccessPolicy
 from arena.services.audit_log import AuditLogService
-from arena.services.debate_tools import DebateToolBackends
 from arena.services.health import HealthService
 from arena.services.ledger import LedgerService
+from arena.services.transcript import FakeTranscriptReader
 from arena.services.write_token import WriteTokenService
 
 APP_CONTEXT_MODULE = "arena.app_context"
@@ -71,11 +71,11 @@ class TestAppContext:
             assert isinstance(app_context.build_health_service(), HealthService)
 
     @pytest.mark.asyncio
-    async def test_open_builds_the_debate_tool_backends(
+    async def test_open_serves_the_fake_transcripts(
         self, class_mocks: dict[str, MagicMock]
     ) -> None:
         async with AppContext.open(AppSettings()) as app_context:
-            assert isinstance(app_context.debate_tool_backends, DebateToolBackends)
+            assert isinstance(app_context.transcript_reader, FakeTranscriptReader)
 
     @pytest.mark.asyncio
     async def test_build_ledger_service_returns_a_ledger_service(

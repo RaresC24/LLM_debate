@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from arena.models.guardrail import GuardrailBackend
+from arena.rag.settings import RagSettings
 
 
 class Environment(StrEnum):
@@ -56,6 +57,9 @@ class VectorStoreSettings(BaseModel):
     )
     api_key: SecretStr | None = Field(
         default=None, description="Qdrant API key; unset for a local server"
+    )
+    local_path: str | None = Field(
+        default=None, description="Optional embedded Qdrant directory, or :memory:"
     )
 
 
@@ -167,6 +171,7 @@ class AppSettings(BaseSettings):
         default_factory=VectorStoreSettings, description="Qdrant connection"
     )
     llm: LlmSettings = Field(default_factory=LlmSettings, description="Model server")
+    rag: RagSettings = Field(default_factory=RagSettings)
     http_client: HttpClientSettings = Field(
         default_factory=HttpClientSettings, description="Outbound HTTP requests"
     )

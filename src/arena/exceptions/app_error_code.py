@@ -81,22 +81,14 @@ class AppErrorCode(Enum):
         "A ledger update must change the verdict or the status.",
     )
 
-    # 15000 access policy
-    TOOL_NOT_ALLOWED = (
+    # 15000 RAG
+    RAG_INVALID_INPUT = (
         15000,
-        "This role may not use this tool.",
+        "The evidence input or retrieval profile could not be used.",
     )
-    ROLE_UNKNOWN = (
+    RAG_MODEL_UNAVAILABLE = (
         15001,
-        "The connection's role is missing or unknown.",
-    )
-    WRITE_TOKEN_INVALID = (
-        15002,
-        "The write token is missing, expired or not valid for this write.",
-    )
-    RESOURCE_NOT_ALLOWED = (
-        15003,
-        "This role may not read this resource.",
+        "The local embedding or reranking model could not be loaded.",
     )
 
     # 16000 guardrail
@@ -113,6 +105,24 @@ class AppErrorCode(Enum):
     QUOTE_IS_INJECTION = (
         17001,
         "A quote repeats an instruction planted in a web page, not evidence.",
+    )
+
+    # 18000 access policy
+    TOOL_NOT_ALLOWED = (
+        18000,
+        "This role may not use this tool.",
+    )
+    ROLE_UNKNOWN = (
+        18001,
+        "The connection's role is missing or unknown.",
+    )
+    WRITE_TOKEN_INVALID = (
+        18002,
+        "The write token is missing, expired or not valid for this write.",
+    )
+    RESOURCE_NOT_ALLOWED = (
+        18003,
+        "This role may not read this resource.",
     )
 
     def __init__(self, code: int, message: str) -> None:

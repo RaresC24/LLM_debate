@@ -2,6 +2,7 @@ import os
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime
+from functools import cached_property
 from pathlib import Path
 from typing import Self
 
@@ -12,10 +13,13 @@ from arena.helper.http_client import HttpClient
 from arena.helper.llm_client import LlmClient
 from arena.helper.telemetry import TraceRecorder
 from arena.models.guardrail import GuardrailBackend
+from arena.rag.embeddings import LocalEmbedder, LocalReranker
+from arena.rag.ingest import Ingestion
+from arena.rag.retrieve import Retrieval
+from arena.rag.settings import RagSettings
+from arena.rag.store import EvidenceStore
 from arena.services.access_policy import AccessPolicy
 from arena.services.audit_log import AuditLogService
-from arena.services.debate_tools import DebateToolBackends
-from arena.services.fake_debate_tools import build_fake_debate_tool_backends
 from arena.services.guardrail import (
     DetoxifyToxicityClassifier,
     FakeToxicityClassifier,
@@ -26,6 +30,7 @@ from arena.services.guardrail import (
 from arena.services.health import HealthService
 from arena.services.ledger import LedgerService
 from arena.services.source_log import SourceLog
+from arena.services.transcript import FakeTranscriptReader, TranscriptReader
 from arena.services.write_token import WriteTokenService
 from arena.vector_store.vector_store import VectorStore
 
@@ -49,7 +54,6 @@ class AppContext:
         vector_store: VectorStore,
         http_client: HttpClient,
         llm_client: LlmClient,
-        debate_tool_backends: DebateToolBackends,
         toxicity_classifier: ToxicityClassifier,
         trace_recorder: TraceRecorder,
     ) -> None:
@@ -59,7 +63,6 @@ class AppContext:
         :param vector_store: The Qdrant connection
         :param http_client: The one outbound HTTP client
         :param llm_client: The one model client
-        :param debate_tool_backends: The code behind each debate tool
         :param toxicity_classifier: The guardrail's classifier, kept for its model
         :param trace_recorder: Where tool, resource and model calls are traced
         """
@@ -68,7 +71,8 @@ class AppContext:
         self._vector_store = vector_store
         self._http_client = http_client
         self._llm_client = llm_client
-        self._debate_tool_backends = debate_tool_backends
+        # A fake until the orchestrator's transcripts are merged.
+        self._transcript_reader: TranscriptReader = FakeTranscriptReader()
         self._toxicity_classifier = toxicity_classifier
         self._source_log = SourceLog()
         self._trace_recorder = trace_recorder
@@ -96,8 +100,6 @@ class AppContext:
             trace_recorder = TraceRecorder(cls._build_trace_path(app_settings))
             exit_stack.callback(trace_recorder.close)
             llm_client = LlmClient(app_settings.llm, http_client, trace_recorder)
-            # Fakes until the real search, RAG and claim extraction are merged.
-            debate_tool_backends = build_fake_debate_tool_backends()
             logger.info(
                 "Started {} {} in {} environment",
                 app_settings.app.name,
@@ -110,7 +112,6 @@ class AppContext:
                 vector_store,
                 http_client,
                 llm_client,
-                debate_tool_backends,
                 cls._build_toxicity_classifier(app_settings, llm_client),
                 trace_recorder,
             )
@@ -127,9 +128,9 @@ class AppContext:
         return self._source_log
 
     @property
-    def debate_tool_backends(self) -> DebateToolBackends:
-        """The code behind each debate tool, for the MCP tool handlers."""
-        return self._debate_tool_backends
+    def transcript_reader(self) -> TranscriptReader:
+        """Where the debate transcripts come from, for the MCP resources."""
+        return self._transcript_reader
 
     def build_health_service(self) -> HealthService:
         """
@@ -216,3 +217,42 @@ class AppContext:
                 llm_client, guardrail_settings.guard_model
             )
         return FakeToxicityClassifier()
+
+    @property
+    def http_client(self) -> HttpClient:
+        """The shared HTTP client for integrations that read external sources."""
+        return self._http_client
+
+    @property
+    def rag_settings(self) -> RagSettings:
+        """The active retrieval and indexing profile."""
+        return self._app_settings.rag
+
+    @cached_property
+    def rag_store(self) -> EvidenceStore:
+        """RAG collections built over the open Qdrant connection."""
+        return EvidenceStore(
+            self._vector_store.qdrant_client,
+            self.rag_settings,
+            embedded=self._app_settings.vector_store.local_path is not None,
+        )
+
+    @cached_property
+    def _rag_embedder(self) -> LocalEmbedder:
+        return LocalEmbedder(self.rag_settings)
+
+    @cached_property
+    def rag_ingestion(self) -> Ingestion:
+        """Share the embedding cache and collection checks with retrieval."""
+        return Ingestion(self.rag_store, self._rag_embedder, self.rag_settings)
+
+    @cached_property
+    def rag_retrieval(self) -> Retrieval:
+        """Build the retrieval service without loading model weights at startup."""
+        return Retrieval(
+            self.rag_store,
+            self._rag_embedder,
+            LocalReranker(self.rag_settings),
+            self._llm_client,
+            self.rag_settings,
+        )

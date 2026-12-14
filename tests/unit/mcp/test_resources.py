@@ -9,7 +9,7 @@ from arena.mcp.resources import build_anonymous_speaker_labels
 from arena.models.ledger import DebateSide
 from arena.models.policy import AgentRole, AuditOutcome
 from arena.services.audit_log import AuditLogService
-from arena.services.fake_debate_tools import FAKE_DEBATE_ID
+from arena.services.transcript import FAKE_DEBATE_ID
 from tests.unit.mcp.test_server import WRITE_TOKEN_SERVICE, build_debate_tools_server
 
 TRANSCRIPT_URI = f"debate://{FAKE_DEBATE_ID}/transcript"
@@ -92,7 +92,7 @@ class TestDebateResources:
         )
 
         async with Client(server.mcp_server) as client:
-            with pytest.raises(Exception, match="RESOURCE_NOT_ALLOWED \\(15003\\)"):
+            with pytest.raises(Exception, match="RESOURCE_NOT_ALLOWED \\(18003\\)"):
                 await client.read_resource(TRANSCRIPT_URI)
         (audit_entry,) = await AuditLogService(migrated_database).list_latest(10)
 
