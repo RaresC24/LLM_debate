@@ -49,23 +49,23 @@ def _checker_options(parser: argparse.ArgumentParser) -> None:
     _model_options(parser)
 
 
-def _checker(args: argparse.Namespace):
-    """The claim checker for --method, always on the fake tools for now."""
+def _checker(args: argparse.Namespace, tools=None):
+    """The claim checker for --method, on the fake tools unless `tools` is given."""
     from arena.verifier.fakes import fake_toolbox
 
     if args.method == "nli":
         from arena.verifier.nli import DebertaNLI, NLIBaseline
 
-        return NLIBaseline(DebertaNLI(), fake_toolbox())
+        return NLIBaseline(DebertaNLI(), tools or fake_toolbox())
     if args.method == "fixed":
         from arena.verifier.fixed import FixedPipeline
 
-        return FixedPipeline(_backend(args), fake_toolbox(), think=args.think)
+        return FixedPipeline(_backend(args), tools or fake_toolbox(), think=args.think)
     from arena.verifier.agent import ClaimAgent
 
     # the CLI plays the orchestrator's part and allows writes, so a cited web page is ingested
-    return ClaimAgent(_backend(args), fake_toolbox(ingest_token="cli"), max_calls=args.budget,
-                      think=args.think, samples=args.samples)
+    return ClaimAgent(_backend(args), tools or fake_toolbox(ingest_token="cli"),
+                      max_calls=args.budget, think=args.think, samples=args.samples)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -85,8 +85,22 @@ def main(argv: list[str] | None = None) -> None:
     vf.add_argument("--side", choices=["PRO", "CON"], default="PRO")
     vf.add_argument("--budget", type=int, default=MAX_TOOL_CALLS, help="tool calls per claim")
     _checker_options(vf)
+    rc = sub.add_parser("recheck", help="check a claim, then recheck it against a defence")
+    rc.add_argument("text")
+    rc.add_argument("--defence", required=True, help="the debater's defence, e.g. with a URL")
+    rc.add_argument("--source", default=None, help="the source the claim cites, if any")
+    rc.add_argument("--budget", type=int, default=MAX_TOOL_CALLS, help="tool calls per check")
+    _model_options(rc)
+    rc.set_defaults(method="agent", samples=3)
+    g3 = sub.add_parser("g3", help="run golden set G3: do planted false claims get refuted?")
+    g3.add_argument("--budget", type=int, default=MAX_TOOL_CALLS, help="tool calls per claim")
+    g3.add_argument("--limit", type=int, default=None, help="only the first N debates")
+    g3.add_argument("--output", default=None, help="write every row and the metrics as JSON")
+    _checker_options(g3)
     args = parser.parse_args(argv)
-    {"extract": extract, "check": check, "verify": verify}[args.command](args)
+    commands = {"extract": extract, "check": check, "verify": verify, "recheck": defend,
+                "g3": golden}
+    commands[args.command](args)
 
 
 def extract(args: argparse.Namespace) -> None:
@@ -145,6 +159,57 @@ def verify(args: argparse.Namespace) -> None:
         for quote, url in zip(v.quotes, v.urls):
             print(f'      "{quote}" {url}')
     print(f"-- {len(verdicts)} verdicts in {seconds:.1f}s ({args.method})")
+
+
+
+def golden(args: argparse.Namespace) -> None:
+    from pathlib import Path
+
+    from arena.verifier.g3 import evaluate, g3_toolbox, load_g3
+    from arena.verifier.verifier import Verifier
+
+    debates = load_g3()[: args.limit]
+    extractor = LLMClaimExtractor(_backend(args), think=args.think,
+                                  fallback=RegexClaimExtractor())
+    verifier = Verifier(extractor, _checker(args, g3_toolbox()))
+
+    def progress(debate, report):
+        rows = [r for r in report.rows if r.debate_id == debate.debate_id]
+        hits = sum(r.detected for r in rows if r.planted)
+        print(f"{debate.debate_id}: {hits} of {sum(r.planted for r in rows)} planted claims "
+              f"refuted", flush=True)
+
+    report = evaluate(verifier, debates, progress)
+    m = report.metrics()
+    print(f"-- detection recall {m['detection_recall']} on {m['planted']} planted claims "
+          f"({args.method}), false alarms {m['false_alarms']} on {m['true']} true claims, "
+          f"{m['seconds']}s")
+    for kind, recall in m["recall_by_type"].items():
+        print(f"   {kind:20} {recall}")
+    print(f"   extracted {m['extracted']}, exact label {m['exact_label']}, "
+          f"true claims supported {m['true_supported']}")
+    if args.output:
+        Path(args.output).write_text(report.to_json(), encoding="utf-8")
+        print(f"-- written to {args.output}")
+
+
+
+def defend(args: argparse.Namespace) -> None:
+    from arena.verifier.feedback import correction
+    from arena.verifier.recheck import recheck
+
+    turn = Turn(debate_id="cli", turn_id="t1", speaker="A", side=Side.PRO, round=1,
+                text=args.text)
+    claim = Claim(claim_id="t1-c1", turn_id="t1", text=args.text, kind=ClaimKind.FACTUAL,
+                  priority=1, named_source=args.source)
+    agent = _checker(args)
+    first = agent.check(claim).verdict
+    print(f"check:   {first.label.value} ({first.confidence}): {first.rationale}")
+    fix = correction(turn, claim, first)
+    if fix is not None:
+        print(f"shown:   {fix.text}")
+    result = recheck(agent, claim, first, args.defence)
+    print(f"recheck: {result.outcome}: {result.message}")
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ from arena.core.llm import ChatBackend, StructuredModel, StructuredOutputError
 from arena.core.schemas import Claim, ClaimKind, Evidence, Page, SearchResult, Verdict, VerdictLabel
 from arena.verifier.citations import cite, squash
 from arena.verifier.decompose import Decomposer, combine
+from arena.verifier.recheck import urls_in
 from arena.verifier.sources import mentions, source_names
 from arena.verifier.tools import MAX_TOOL_CALLS, ToolBox, ToolBudget, ToolCall
 from arena.verifier.voting import SAMPLES, SelfConsistency
@@ -122,14 +123,21 @@ class ClaimAgent:
             tools=tools.describe(exclude=LOOKUP_TOOLS + WRITE_TOOLS), max_calls=max_calls)
         self.graph = self._build_graph()
 
-    def check(self, claim: Claim) -> AgentRun:
+    def check(self, claim: Claim, defence: str | None = None) -> AgentRun:
         """Check one claim, cheapest source first: a prediction needs nothing; then the ledger
         and the fact-checks; then, split into parts if it is compound, the search loop and the
-        vote; last, the fabricated-source rule."""
+        vote; last, the fabricated-source rule.
+
+        With a `defence` (the debater's answer to a refutation), it is a recheck: the ledger is
+        skipped (it holds the refutation itself), the claim isn't split, the model sees the
+        defence, and it may fetch any URL the defence gives. The defence is not evidence: a
+        verdict can still only quote what the tools return."""
         if claim.kind is ClaimKind.PREDICTION:
             return AgentRun(self._unverifiable(
                 claim, "A prediction about the future can't be checked yet.", confidence=1.0),
                 route="prediction")
+        if defence is not None:
+            return self._check_source(claim, self._search(claim, self.max_calls, defence))
         lookups = ToolBudget(max_calls=len(LOOKUP_TOOLS))  # cheap reads, outside the 8 calls
         reused = self._reuse(claim, lookups)
         if reused is not None:
@@ -159,12 +167,12 @@ class ClaimAgent:
         return AgentRun(combine(claim, parts, runs), [c for r in runs for c in r.calls],
                         [e for r in runs for e in r.evidence], route="split", parts=runs)
 
-    def _search(self, claim: Claim, max_calls: int) -> AgentRun:
+    def _search(self, claim: Claim, max_calls: int, defence: str | None = None) -> AgentRun:
         """The search loop (the LangGraph graph), then the vote, then ingest."""
         budget = ToolBudget(max_calls=max_calls, per_tool=dict(self.per_tool))
         state: AgentState = {
-            "claim": claim, "messages": self._first_messages(claim), "budget": budget,
-            "evidence": [], "leads": [], "fetched": [], "step": None,
+            "claim": claim, "messages": self._first_messages(claim, defence), "budget": budget,
+            "evidence": [], "leads": urls_in(defence or ""), "fetched": [], "step": None,
             "failed": False, "rejections": 0, "rejected": False, "verdict": None,
         }
         # each tool call is 2 graph steps (decide, act); each sent-back verdict is 1 more; the
@@ -367,10 +375,15 @@ class ClaimAgent:
         """A user message, ending with Qwen3's thinking switch (the thinking toggle)."""
         return {"role": "user", "content": f"{text}\n{'/think' if self.think else '/no_think'}"}
 
-    def _first_messages(self, claim: Claim) -> list[dict[str, str]]:
+    def _first_messages(self, claim: Claim, defence: str | None = None) -> list[dict[str, str]]:
         text = f'Claim to check: "{claim.text}"'
         if claim.named_source:
             text += f"\nThe speaker cites: {claim.named_source}"
+        if defence is not None:
+            text += (f'\nThis claim was refuted, and the speaker defends it: "{defence}"\n'
+                     "Check whether the defence holds: search for what it points to, and fetch "
+                     "any URL it gives. The defence itself is not evidence: quote only what the "
+                     "tools return.")
         text += "\nStart by searching for evidence with a tool."
         return [{"role": "system", "content": self.system_prompt}, self._user(text)]
 

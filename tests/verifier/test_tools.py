@@ -129,6 +129,13 @@ def test_fake_search_finds_the_best_match_first():
     assert hits[0].score is not None and hits[0].score >= 2
 
 
+def test_fake_search_counts_an_acronym_as_a_strong_match():
+    passages = [LOCAL[0].model_copy(update={"quote": "The IPCC was set up in 1988.",
+                                            "url": "https://example.org/ipcc"})]
+    assert [h.url for h in search(passages, "IPCC founding year", k=3)] == [
+        "https://example.org/ipcc"]
+
+
 def test_fake_search_without_a_match_returns_nothing():
     assert search(LOCAL, "price of bananas in Peru", k=3) == []
 

@@ -100,9 +100,13 @@ def _numbers(text: str) -> set[str]:
 
 
 def search(docs: list[Evidence], query: str, k: int) -> list[Evidence]:
-    """The passages sharing at least 2 longer words with the query, best match first."""
-    wanted = _words(query)
-    scored = [(len(wanted & _words(f"{d.quote} {d.title or ''}")), d) for d in docs]
+    """The passages sharing at least 2 longer words with the query, best match first. An
+    acronym such as "IPCC" counts as 2, as in web_search."""
+    wanted, acronyms = _words(query), _acronyms(query)
+    scored = []
+    for d in docs:
+        text = f"{d.quote} {d.title or ''}"
+        scored.append((len(wanted & _words(text)) + 2 * len(acronyms & _acronyms(text)), d))
     hits = sorted([(s, d) for s, d in scored if s >= 2], key=lambda sd: -sd[0])  # ties: corpus order
     return [d.model_copy(update={"score": float(s)}) for s, d in hits[:k]]
 

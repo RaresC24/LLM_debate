@@ -37,10 +37,12 @@ _NUM_WORDS = {
     "nine": "9", "ten": "10", "eleven": "11", "twelve": "12", "twenty": "20", "thirty": "30",
     "forty": "40", "fifty": "50", "sixty": "60", "seventy": "70", "eighty": "80", "ninety": "90",
     "hundred": "100", "thousand": "1000",
+    # fractions as percentages, so "a quarter" in a turn grounds "25%" in a claim
+    "half": "50", "halved": "50", "halve": "50", "quarter": "25", "tenth": "10",
 }
 _NUMBER = re.compile(
     r"\d|\b(?:" + "|".join(_NUM_WORDS) + r"|hundreds|thousands|millions?|billions?|trillions?"
-    r"|twice|half|halved|double[sd]?|triple[sd]?|tenfold|percent|dozens?)\b",
+    r"|twice|double[sd]?|triple[sd]?|tenfold|percent|dozens?)\b",
     re.IGNORECASE,
 )
 _DIGITS = re.compile(r"\d+(?:[.,]\d+)*")

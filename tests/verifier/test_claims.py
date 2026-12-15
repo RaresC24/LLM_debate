@@ -117,6 +117,20 @@ def test_is_grounded(claim, ok):
     assert is_grounded(claim, TURN_TEXT) is ok
 
 
+QUARTER = "Iceland gets a quarter of its power from renewables."
+
+
+@pytest.mark.parametrize("claim, turn, ok", [
+    ("Iceland gets 25% of its power from renewables.", QUARTER, True),
+    ("Emissions fell by 50% since 2015.", "Emissions have halved since 2015.", True),
+    ("Hydropower makes 10% of Norway's power.", "Hydropower makes a tenth of Norway's power.",
+     True),
+    ("Iceland gets 30% of its power from renewables.", QUARTER, False),  # a changed number
+])
+def test_fractions_in_words_ground_percentages(claim, turn, ok):
+    assert is_grounded(claim, turn) is ok
+
+
 def test_claims_not_in_the_turn_are_dropped_and_logged(caplog):
     invented = raw("Solar panels now cost less than $100 each.")
     changed = raw("Germany shut its last five reactors in April 2023.")
