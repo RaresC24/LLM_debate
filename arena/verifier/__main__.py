@@ -44,6 +44,8 @@ def _backend(args: argparse.Namespace):
 def _checker_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--method", choices=["agent", "fixed", "nli"], default="agent",
                         help="the agent, or a baseline: the fixed pipeline or NLI (DeBERTa)")
+    parser.add_argument("--samples", type=int, default=3,
+                        help="verdict samples to vote on (the agent only; 1 = no vote)")
     _model_options(parser)
 
 
@@ -63,7 +65,7 @@ def _checker(args: argparse.Namespace):
 
     # the CLI plays the orchestrator's part and allows writes, so a cited web page is ingested
     return ClaimAgent(_backend(args), fake_toolbox(ingest_token="cli"), max_calls=args.budget,
-                      think=args.think)
+                      think=args.think, samples=args.samples)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -116,7 +118,12 @@ def check(args: argparse.Namespace) -> None:
         outcome = "ok" if call.ok else f"error: {call.error}"
         print(f"[{n}] {call.tool} {json.dumps(call.args, ensure_ascii=False)} -> {outcome}")
     print(json.dumps(run.verdict.model_dump(mode="json"), ensure_ascii=False))
-    print(f"-- {len(run.calls)} tool calls in {seconds:.1f}s ({args.method}, route: {run.route})")
+    for part in run.parts:
+        print(f"   part {part.verdict.claim_id}: {part.verdict.label.value} "
+              f"(votes: {', '.join(v.value for v in part.votes) or 'none'})")
+    votes = f", votes: {', '.join(v.value for v in run.votes)}" if run.votes else ""
+    print(f"-- {len(run.calls)} tool calls in {seconds:.1f}s ({args.method}, route: "
+          f"{run.route}{votes})")
 
 
 def verify(args: argparse.Namespace) -> None:
@@ -133,7 +140,8 @@ def verify(args: argparse.Namespace) -> None:
     for claim, run in zip(verifier.last_claims, verifier.last_runs):
         v = run.verdict
         print(f"{claim.claim_id} [{claim.kind.value}, p{claim.priority}] {claim.text}")
-        print(f"   -> {v.label.value} via {run.route}, {len(run.calls)} tool calls: {v.rationale}")
+        print(f"   -> {v.label.value} via {run.route}, {len(run.calls)} tool calls, confidence "
+              f"{v.confidence}: {v.rationale}")
         for quote, url in zip(v.quotes, v.urls):
             print(f'      "{quote}" {url}')
     print(f"-- {len(verdicts)} verdicts in {seconds:.1f}s ({args.method})")

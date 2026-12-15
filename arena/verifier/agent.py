@@ -12,7 +12,10 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from arena.core.llm import ChatBackend, StructuredModel, StructuredOutputError
 from arena.core.schemas import Claim, ClaimKind, Evidence, Page, SearchResult, Verdict, VerdictLabel
 from arena.verifier.citations import cite, squash
+from arena.verifier.decompose import Decomposer, combine
+from arena.verifier.sources import mentions, source_names
 from arena.verifier.tools import MAX_TOOL_CALLS, ToolBox, ToolBudget, ToolCall
+from arena.verifier.voting import SAMPLES, SelfConsistency
 
 log = logging.getLogger(__name__)
 
@@ -75,26 +78,39 @@ class AgentState(TypedDict):
 @dataclass
 class AgentRun:
     """The result for one claim: the verdict, and the trace of how the checker got there.
-    `route` is where the verdict came from: "prediction", "ledger", "factcheck" or "search"."""
+    `route` is where the verdict came from: "prediction", "ledger", "factcheck", "search", or
+    "split" (checked in parts, kept in `parts`). `votes` are the self-consistency samples."""
 
     verdict: Verdict
     calls: list[ToolCall] = field(default_factory=list)
     evidence: list[Evidence] = field(default_factory=list)
     messages: list[dict[str, str]] = field(default_factory=list)
     route: str = "search"
+    votes: list[VerdictLabel] = field(default_factory=list)
+    parts: list[AgentRun] = field(default_factory=list)
 
 
 class ClaimAgent:
     """The agentic verifier (R5): reuses a verdict from the ledger or a fact-check when one
     matches; otherwise searches the local evidence, rewrites its queries, falls back to the web,
     and gives a verdict that cites only what it read. A web page the verdict cites is then
-    ingested, so later claims find it locally."""
+    ingested, so later claims find it locally.
+
+    Commit 5 adds: a compound claim is split into parts checked one by one (R4); the verdict is
+    voted on by several samples, and their agreement is the confidence (self-consistency); and a
+    claim citing a source with no trace even on the web is refuted (fabricated-source rule)."""
 
     def __init__(self, backend: ChatBackend, tools: ToolBox, max_calls: int = MAX_TOOL_CALLS,
                  per_tool: dict[str, int] | None = None, think: bool = False,
                  max_retries: int = 2, prompt: str | None = None, use_ledger: bool = True,
-                 use_factchecks: bool = True, reuse_at: float = REUSE_AT):
+                 use_factchecks: bool = True, reuse_at: float = REUSE_AT,
+                 samples: int = SAMPLES, decompose: bool = True, check_sources: bool = True):
         self.model = StructuredModel(backend, AgentStep, max_retries=max_retries)
+        self.voter = SelfConsistency(backend, samples=samples, think=think,
+                                     max_retries=max_retries) if samples > 1 else None
+        self.splitter = Decomposer(backend, think=think, max_retries=max_retries) \
+            if decompose else None
+        self.check_sources = check_sources
         self.tools = tools
         self.max_calls = max_calls
         self.per_tool = {**DEFAULT_PER_TOOL, **(per_tool or {})}
@@ -108,7 +124,8 @@ class ClaimAgent:
 
     def check(self, claim: Claim) -> AgentRun:
         """Check one claim, cheapest source first: a prediction needs nothing; then the ledger
-        and the fact-checks; then the search loop."""
+        and the fact-checks; then, split into parts if it is compound, the search loop and the
+        vote; last, the fabricated-source rule."""
         if claim.kind is ClaimKind.PREDICTION:
             return AgentRun(self._unverifiable(
                 claim, "A prediction about the future can't be checked yet.", confidence=1.0),
@@ -117,7 +134,34 @@ class ClaimAgent:
         reused = self._reuse(claim, lookups)
         if reused is not None:
             return reused
-        budget = ToolBudget(max_calls=self.max_calls, per_tool=dict(self.per_tool))
+        parts = self.splitter.split(claim) if self.splitter else [claim.text]
+        if len(parts) > 1:
+            run = self._check_parts(claim, parts)
+        else:
+            run = self._search(claim, self.max_calls)
+        run.calls = lookups.calls + run.calls
+        return self._check_source(claim, run)
+
+    def _check_parts(self, claim: Claim, parts: list[str]) -> AgentRun:
+        """R4: each part is checked like a claim of its own (ledger, fact-checks, search, vote),
+        sharing the claim's tool budget, and the verdicts are combined."""
+        per_part = max(2, self.max_calls // len(parts))
+        runs = []
+        for n, text in enumerate(parts, start=1):
+            part = claim.model_copy(update={"claim_id": f"{claim.claim_id}.{n}", "text": text,
+                                            "named_source": None})
+            lookups = ToolBudget(max_calls=len(LOOKUP_TOOLS))
+            run = self._reuse(part, lookups)
+            if run is None:
+                run = self._search(part, per_part)
+                run.calls = lookups.calls + run.calls
+            runs.append(run)
+        return AgentRun(combine(claim, parts, runs), [c for r in runs for c in r.calls],
+                        [e for r in runs for e in r.evidence], route="split", parts=runs)
+
+    def _search(self, claim: Claim, max_calls: int) -> AgentRun:
+        """The search loop (the LangGraph graph), then the vote, then ingest."""
+        budget = ToolBudget(max_calls=max_calls, per_tool=dict(self.per_tool))
         state: AgentState = {
             "claim": claim, "messages": self._first_messages(claim), "budget": budget,
             "evidence": [], "leads": [], "fetched": [], "step": None,
@@ -125,11 +169,42 @@ class ClaimAgent:
         }
         # each tool call is 2 graph steps (decide, act); each sent-back verdict is 1 more; the
         # last decide and finish are 2 more
-        limit = 2 * self.max_calls + MAX_REJECTIONS + 6
+        limit = 2 * max_calls + MAX_REJECTIONS + 6
         end = self.graph.invoke(state, config={"recursion_limit": limit})
-        writes = self._ingest_cited(end["verdict"], end["fetched"])
-        return AgentRun(end["verdict"], lookups.calls + budget.calls + writes, end["evidence"],
-                        end["messages"])
+        verdict, votes = end["verdict"], []
+        if self.voter is not None and end["evidence"]:
+            # the agent's own verdict is the first sample, unless it was forced (confidence 0)
+            first = verdict if verdict.confidence > 0 else None
+            voted = self.voter.vote(claim, end["evidence"], first)
+            if voted is not None:
+                verdict, votes = voted
+        writes = self._ingest_cited(verdict, end["fetched"])
+        return AgentRun(verdict, budget.calls + writes, end["evidence"], end["messages"],
+                        votes=votes)
+
+    def _check_source(self, claim: Claim, run: AgentRun) -> AgentRun:
+        """The fabricated-source rule (team plan): a claim that names a specific source, and ends
+        unverifiable with no trace of that source even on the web, is refuted_major. An invented
+        study would otherwise cost nothing. The debater can overturn it by giving the source."""
+        names = source_names(claim.named_source or "")
+        if not (self.check_sources and names and run.verdict.label is VerdictLabel.UNVERIFIABLE
+                and "web_search" in self.tools.tools):
+            return run
+        if any(mentions(f"{e.title or ''} {e.quote}", names) for e in run.evidence):
+            return run  # the source turned up in what was found
+        search = ToolBudget(max_calls=1)
+        result = self.tools.call("web_search", {"query": f"{claim.named_source} {claim.text}",
+                                                "k": 5}, search)
+        run.calls = run.calls + search.calls
+        if not result.ok or any(mentions(f"{r.title} {r.snippet}", names)
+                                for r in result.data or []):
+            return run  # the source exists (or the search failed): no ground for the rule
+        run.verdict = Verdict(
+            claim_id=claim.claim_id, label=VerdictLabel.REFUTED_MAJOR, confidence=1.0,
+            rationale=f'The claim cites "{claim.named_source}", but no trace of that source was '
+                      f"found, even on the web (fabricated-source rule). The debater can "
+                      f"overturn this by providing the source.")
+        return run
 
     def _ingest_cited(self, verdict: Verdict, fetched: list[str]) -> list[ToolCall]:
         """The ingest decision, as a rule: a web page the verdict cites was useful, and its

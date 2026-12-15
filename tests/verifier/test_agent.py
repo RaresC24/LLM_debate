@@ -40,6 +40,9 @@ def agent(answers, tools=None, reuse: bool = False, **kw) -> tuple[ClaimAgent, M
     backend = MockBackend(list(answers))
     kw.setdefault("use_ledger", reuse)
     kw.setdefault("use_factchecks", reuse)
+    kw.setdefault("samples", 1)            # commit 5's parts have their own tests
+    kw.setdefault("decompose", False)
+    kw.setdefault("check_sources", False)
     return ClaimAgent(backend, tools or fake_toolbox(), **kw), backend
 
 
@@ -133,7 +136,7 @@ def test_a_prediction_is_unverifiable_without_any_call():
 
 @pytest.mark.parametrize("mode", FaultyBackend.MODES)
 def test_a_broken_model_gives_unverifiable_not_a_crash(mode):
-    run = ClaimAgent(FaultyBackend(mode), fake_toolbox(), use_ledger=False,
+    run = ClaimAgent(FaultyBackend(mode), fake_toolbox(), samples=1, use_ledger=False,
                      use_factchecks=False).check(claim())
     assert run.verdict.label is VerdictLabel.UNVERIFIABLE and run.verdict.confidence == 0.0
     assert "no valid answer" in run.verdict.rationale and run.calls == []

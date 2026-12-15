@@ -46,6 +46,11 @@ PAGES = [
          title="Wind farm permits in Europe", published=date(2024, 5, 2),
          text="Permits for new onshore wind farms in Germany took more than four years on "
               "average in 2023. New rules aim to cut the wait to two years."),
+    Page(url="https://example.org/evidence/iea-outlook-2023",
+         title="IEA World Energy Outlook 2023 summary", published=date(2023, 10, 24),
+         text="The IEA's World Energy Outlook 2023 found that solar power is now the cheapest "
+              "source of new electricity in many countries. It expects renewables to supply "
+              "about half of the world's electricity by 2030."),
 ]
 LEDGER = [
     LedgerEntry(claim_id="d0-t2-c1", debate_id="d0",
@@ -85,6 +90,11 @@ def _words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 3}
 
 
+def _acronyms(text: str) -> set[str]:
+    """Names like "IEA", "MIT", "WHO": too short for _words, but a search engine finds them."""
+    return set(re.findall(r"\b[A-Z]{2,}\b", text))
+
+
 def _numbers(text: str) -> set[str]:
     return set(re.findall(r"\d+(?:[.,]\d+)?", text))
 
@@ -100,10 +110,11 @@ def search(docs: list[Evidence], query: str, k: int) -> list[Evidence]:
 def web_search(pages: list[Page], query: str, k: int) -> list[SearchResult]:
     """Search results for the pages sharing at least 2 longer words with the query. The snippet
     is the page's sentence that matches best, as a search engine would show it."""
-    wanted = _words(query)
+    wanted, acronyms = _words(query), _acronyms(query)
     hits = []
     for page in pages:
-        score = len(wanted & _words(f"{page.title or ''} {page.text}"))
+        text = f"{page.title or ''} {page.text}"
+        score = len(wanted & _words(text)) + 2 * len(acronyms & _acronyms(text))  # names count
         if score >= 2:
             sentences = re.split(r"(?<=[.!?])\s+", page.text)
             snippet = max(sentences, key=lambda s: len(wanted & _words(s)))

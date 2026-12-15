@@ -66,3 +66,28 @@ def test_live_the_ledger_and_fact_checks_come_first():
     run = agent.check(Claim(claim_id="t1-c1", turn_id="t1", kind=ClaimKind.FACTUAL, priority=1,
                             text="France gets 70% of its electricity from nuclear."))
     assert run.route == "ledger" and run.messages == []   # no model call at all
+
+
+@pytest.mark.skipif(not server_is_up(), reason=f"no model server at {SERVER}")
+def test_live_three_samples_vote_on_the_verdict():
+    run = check("Germany shut down its last three nuclear reactors in April 2023.")
+    assert len(run.votes) == 3 and run.verdict.label is VerdictLabel.SUPPORTED
+    assert run.verdict.confidence in (0.67, 1.0)
+
+
+@pytest.mark.skipif(not server_is_up(), reason=f"no model server at {SERVER}")
+def test_live_a_compound_claim_is_checked_in_parts():
+    run = check("Germany shut down its last three nuclear reactors in April 2023 while its "
+                "power-sector emissions rose that year.")
+    assert run.route == "split" and len(run.parts) == 2
+    assert run.verdict.label in (VerdictLabel.REFUTED_MINOR, VerdictLabel.REFUTED_MAJOR)
+
+
+@pytest.mark.skipif(not server_is_up(), reason=f"no model server at {SERVER}")
+def test_live_a_fabricated_source_is_refuted():
+    agent = ClaimAgent(OpenAIBackend(MODEL, SERVER), fake_toolbox())
+    run = agent.check(Claim(claim_id="t1-c1", turn_id="t1", kind=ClaimKind.FACTUAL, priority=1,
+                            text="A 2023 MIT study shows modern reactors never fail.",
+                            named_source="a 2023 MIT study"))
+    assert run.verdict.label is VerdictLabel.REFUTED_MAJOR
+    assert "fabricated-source rule" in run.verdict.rationale

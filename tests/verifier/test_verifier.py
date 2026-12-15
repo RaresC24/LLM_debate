@@ -63,7 +63,8 @@ def verifier(extractor_backend=None, agent_answers=AGENT_ANSWERS):
     agent_backend = MockBackend(list(agent_answers))
     extractor = LLMClaimExtractor(extractor_backend or MockBackend([EXTRACTED]),
                                   fallback=RegexClaimExtractor())
-    return Verifier(extractor, ClaimAgent(agent_backend, fake_toolbox())), agent_backend
+    agent = ClaimAgent(agent_backend, fake_toolbox(), samples=1)  # votes: see test_voting.py
+    return Verifier(extractor, agent), agent_backend
 
 
 def test_one_verdict_per_claim_in_the_claims_order():
@@ -134,7 +135,7 @@ def test_any_checker_fits():
 def test_make_verifier_shares_one_model_between_extractor_and_agent():
     answers = iter([EXTRACTED] + AGENT_ANSWERS)
     backend = MockBackend(lambda messages: next(answers))
-    v = make_verifier(backend, fake_toolbox(), max_calls=4)
+    v = make_verifier(backend, fake_toolbox(), max_calls=4, samples=1)
     verdicts = v.verify_turn(turn())
     assert [x.label for x in verdicts][:2] == [VerdictLabel.SUPPORTED, VerdictLabel.REFUTED_MAJOR]
     assert len(backend.calls) == 7 and v.checker.max_calls == 4

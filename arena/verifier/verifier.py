@@ -11,6 +11,7 @@ from arena.verifier.baseline import RegexClaimExtractor
 from arena.verifier.claims import ClaimExtractor
 from arena.verifier.extract import LLMClaimExtractor
 from arena.verifier.tools import MAX_TOOL_CALLS, ToolBox
+from arena.verifier.voting import SAMPLES
 
 
 class ClaimChecker(Protocol):
@@ -37,8 +38,9 @@ class Verifier:
 
 
 def make_verifier(backend: ChatBackend, tools: ToolBox, think: bool = False,
-                  max_calls: int = MAX_TOOL_CALLS) -> Verifier:
+                  max_calls: int = MAX_TOOL_CALLS, samples: int = SAMPLES) -> Verifier:
     """The standard set-up: the LLM extractor (falling back to the regex baseline) and the agent,
     sharing one model."""
     extractor = LLMClaimExtractor(backend, think=think, fallback=RegexClaimExtractor())
-    return Verifier(extractor, ClaimAgent(backend, tools, max_calls=max_calls, think=think))
+    return Verifier(extractor, ClaimAgent(backend, tools, max_calls=max_calls, think=think,
+                                          samples=samples))
