@@ -1,0 +1,3 @@
+{"id":"dev-solar","split":"dev","query":"When did solar production reach its highest point?","filters":{"motion":"energy"},"relevant":[{"url":"https://energy.example/solar","quote":"Solar output peaked at noon."}]}
+{"id":"test-wind","split":"test","query":"When did wind turbines generate the most electricity?","filters":{"motion":"energy"},"relevant":[{"url":"https://energy.example/wind","quote":"Wind turbines generated the most electricity overnight."}]}
+{"id":"test-missing","split":"test","query":"What capacity did the gas plant add?","filters":{"motion":"gas"},"relevant":[]}

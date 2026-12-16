@@ -1,0 +1,82 @@
+from enum import Enum
+
+
+class AppErrorCode(Enum):
+    """
+    Every error the app reports: a stable number and a message for the caller.
+
+    An agent reads the message as the tool error and the command line prints it. Each
+    feature owns a block of a thousand numbers (see the README error table). Never
+    reuse a number; never renumber or delete a code once it is merged into `main`,
+    since logs and results refer to them.
+    """
+
+    # 10000 generic
+    INTERNAL_ERROR = (
+        10000,
+        "An unexpected error occurred.",
+    )
+    EXTERNAL_REQUEST_FAILED = (
+        10001,
+        "A request to an external service failed.",
+    )
+    EXTERNAL_REQUEST_UNAUTHORIZED = (
+        10002,
+        "An external service refused the credentials.",
+    )
+    EXTERNAL_SERVICE_UNREACHABLE = (
+        10003,
+        "An external service can't be reached.",
+    )
+    LLM_OUTPUT_INVALID = (
+        10004,
+        "The model's answer doesn't have the expected shape.",
+    )
+
+    # 11000 database
+    DATABASE_UNAVAILABLE = (
+        11000,
+        "The database is unavailable.",
+    )
+    DATABASE_QUERY_FAILED = (
+        11001,
+        "A database operation failed.",
+    )
+
+    # 12000 vector store
+    VECTOR_STORE_UNAVAILABLE = (
+        12000,
+        "The vector store is unavailable.",
+    )
+    VECTOR_STORE_QUERY_FAILED = (
+        12001,
+        "A vector store operation failed.",
+    )
+
+    # 15000 RAG
+    RAG_INVALID_INPUT = (
+        15000,
+        "The evidence input or retrieval profile could not be used.",
+    )
+    RAG_MODEL_UNAVAILABLE = (
+        15001,
+        "The local embedding or reranking model could not be loaded.",
+    )
+
+    def __init__(self, code: int, message: str) -> None:
+        """
+        :param code: Stable number logs and results refer to
+        :param message: One short sentence for the caller, without internals
+        """
+        self._code = code
+        self._message = message
+
+    @property
+    def code(self) -> int:
+        """Stable number logs and results refer to."""
+        return self._code
+
+    @property
+    def message(self) -> str:
+        """One short sentence for the caller."""
+        return self._message

@@ -1,0 +1,128 @@
+from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack, asynccontextmanager
+from functools import cached_property
+from typing import Self
+
+from arena.config.logging import get_logger
+from arena.config.settings import AppSettings
+from arena.database.database import Database
+from arena.helper.http_client import HttpClient
+from arena.helper.llm_client import LlmClient
+from arena.rag.embeddings import LocalEmbedder, LocalReranker
+from arena.rag.ingest import Ingestion
+from arena.rag.retrieve import Retrieval
+from arena.rag.settings import RagSettings
+from arena.rag.store import EvidenceStore
+from arena.services.health import HealthService
+from arena.vector_store.vector_store import VectorStore
+
+logger = get_logger(__name__)
+
+
+class AppContext:
+    """
+    Every app-wide object (stores, clients, mappers, loaded models) and the services
+    built from them.
+
+    Opened once per process by an entry point (the command line, which also runs the
+    MCP server, or the UI) with `AppContext.open`, and closed when that entry point
+    ends. Nothing else builds these objects.
+    """
+
+    def __init__(
+        self,
+        app_settings: AppSettings,
+        database: Database,
+        vector_store: VectorStore,
+        http_client: HttpClient,
+        llm_client: LlmClient,
+    ) -> None:
+        """
+        :param app_settings: Settings the services are built with
+        :param database: The SQLite database
+        :param vector_store: The Qdrant connection
+        :param http_client: The one outbound HTTP client
+        :param llm_client: The one model client
+        """
+        self._app_settings = app_settings
+        self._database = database
+        self._vector_store = vector_store
+        self._http_client = http_client
+        self._llm_client = llm_client
+
+    @classmethod
+    @asynccontextmanager
+    async def open(cls, app_settings: AppSettings) -> AsyncIterator[Self]:
+        """
+        Build the app-wide objects, and close them in reverse order on exit.
+
+        Each `close` is pushed on the exit stack right after its object is built, so
+        the exit, and a start that fails halfway, close what exists. When this grows
+        past ~40 lines, move each feature's objects into a `_open_<feature>` step.
+
+        :param app_settings: Settings of the whole app
+        :return: The open context
+        """
+        async with AsyncExitStack() as exit_stack:
+            database = Database(app_settings.database)
+            exit_stack.push_async_callback(database.close)
+            vector_store = VectorStore(app_settings.vector_store)
+            exit_stack.push_async_callback(vector_store.close)
+            http_client = HttpClient(app_settings.http_client)
+            exit_stack.push_async_callback(http_client.close)
+            llm_client = LlmClient(app_settings.llm, http_client)
+            logger.info(
+                "Started {} {} in {} environment",
+                app_settings.app.name,
+                app_settings.app.version,
+                app_settings.environment.value,
+            )
+            yield cls(app_settings, database, vector_store, http_client, llm_client)
+            logger.info("Shutting down {}", app_settings.app.name)
+
+    def build_health_service(self) -> HealthService:
+        """
+        Build the service that checks the stores answer.
+
+        :return: A health service over this context's stores
+        """
+        return HealthService(self._app_settings.app, self._database, self._vector_store)
+
+    @property
+    def http_client(self) -> HttpClient:
+        """The shared HTTP client for integrations that read external sources."""
+        return self._http_client
+
+    @property
+    def rag_settings(self) -> RagSettings:
+        """The active retrieval and indexing profile."""
+        return self._app_settings.rag
+
+    @cached_property
+    def rag_store(self) -> EvidenceStore:
+        """RAG collections built over the open Qdrant connection."""
+        return EvidenceStore(
+            self._vector_store.qdrant_client,
+            self.rag_settings,
+            embedded=self._app_settings.vector_store.local_path is not None,
+        )
+
+    @cached_property
+    def _rag_embedder(self) -> LocalEmbedder:
+        return LocalEmbedder(self.rag_settings)
+
+    @cached_property
+    def rag_ingestion(self) -> Ingestion:
+        """Share the embedding cache and collection checks with retrieval."""
+        return Ingestion(self.rag_store, self._rag_embedder, self.rag_settings)
+
+    @cached_property
+    def rag_retrieval(self) -> Retrieval:
+        """Build the retrieval service without loading model weights at startup."""
+        return Retrieval(
+            self.rag_store,
+            self._rag_embedder,
+            LocalReranker(self.rag_settings),
+            self._llm_client,
+            self.rag_settings,
+        )

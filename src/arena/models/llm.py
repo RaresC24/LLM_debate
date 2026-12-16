@@ -1,0 +1,83 @@
+from enum import StrEnum
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class LlmMessageRole(StrEnum):
+    """Who wrote a message of a chat with a model."""
+
+    SYSTEM = "system"
+    USER = "user"
+    ASSISTANT = "assistant"
+
+
+class LlmMessageModel(BaseModel):
+    """One message of a chat sent to a model."""
+
+    model_config = ConfigDict(frozen=True)
+
+    role: LlmMessageRole = Field(description="Who wrote the message")
+    content: str = Field(description="Text of the message")
+
+
+class LlmJsonSchemaModel(BaseModel):
+    """The JSON schema a structured answer must match, named for the model server."""
+
+    model_config = ConfigDict(frozen=True)
+
+    name: str = Field(description="Name of the expected shape")
+    json_schema: dict[str, Any] = Field(
+        serialization_alias="schema", description="JSON schema the answer must match"
+    )
+
+
+class LlmResponseFormatModel(BaseModel):
+    """Asks the model server for an answer that matches a JSON schema."""
+
+    model_config = ConfigDict(frozen=True)
+
+    type: Literal["json_schema"] = Field(
+        default="json_schema", description="Kind of constrained answer"
+    )
+    json_schema: LlmJsonSchemaModel = Field(description="Schema of the answer")
+
+
+class ChatCompletionRequestModel(BaseModel):
+    """Body of a chat completion request to the OpenAI-compatible API."""
+
+    model_config = ConfigDict(frozen=True)
+
+    model: str = Field(description="Name of the model, as the model server knows it")
+    messages: list[LlmMessageModel] = Field(min_length=1, description="The chat")
+    temperature: float | None = Field(
+        default=None, ge=0, description="Sampling temperature; unset uses the default"
+    )
+    seed: int | None = Field(
+        default=None, description="Sampling seed, for an answer that can be repeated"
+    )
+    response_format: LlmResponseFormatModel | None = Field(
+        default=None, description="Shape the answer must have; unset for free text"
+    )
+
+
+class ChatCompletionMessageModel(BaseModel):
+    """The message a model answered with."""
+
+    content: str | None = Field(
+        default=None, description="Text of the answer; None when the model gave none"
+    )
+
+
+class ChatCompletionChoiceModel(BaseModel):
+    """One answer of a chat completion."""
+
+    message: ChatCompletionMessageModel = Field(description="The answer")
+
+
+class ChatCompletionResponseModel(BaseModel):
+    """Body of a chat completion answer; fields the app doesn't read are ignored."""
+
+    choices: list[ChatCompletionChoiceModel] = Field(
+        min_length=1, description="The answers; the app asks for one"
+    )
