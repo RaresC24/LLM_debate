@@ -60,6 +60,11 @@ stderr, because the protocol uses stdout.
 The [Part 2 RAG guide](docs/rag.md) covers model setup, ingestion, retrieval,
 and G2 evaluation.
 
+## Debate tools and verifier training
+
+Run the claim extractor, Judge D, and the verifier tools from the repository root. See
+[the Part 6 guide](docs/part6.md) for commands, fixtures, and the optional GPU workflow.
+
 ## Configuration
 
 Settings come from the environment and from `.env`. Variables set in the environment take
