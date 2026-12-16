@@ -5,12 +5,12 @@ from uuid import UUID
 
 from arena.config.logging import get_logger
 from arena.debate.helper.motion_dataset_reader import MotionDatasetReader
-from arena.debate.models.motion import MotionLoadSummaryModel
 from arena.helper.json_lines_file_helper import JsonLinesFileHelper
 from arena.models.motion import (
     DatasetMotionModel,
     MotionDataset,
     MotionKeyPointsModel,
+    MotionLoadSummaryModel,
     MotionModel,
     MotionSplit,
 )

@@ -6,8 +6,8 @@ COMPOSE := docker compose -f dev/docker-compose.yaml
 APP := uv run python -m arena.main
 
 .PHONY: help sync format format-check lint lint-fix typecheck test check \
-	qdrant-up qdrant-down migrate downgrade-one downgrade-all health mcp-server research \
-	harvest-fact-checks load-motions
+	qdrant-up qdrant-down migrate downgrade-one downgrade-all health mcp-server \
+	mcp-server-http telemetry-report debate demo research harvest-fact-checks load-motions
 
 # $(info) prints through make itself, so help needs no grep or awk; `cd .` is a no-op
 # both cmd and sh run as a builtin, so make has a command and prints nothing more.
@@ -25,8 +25,12 @@ help:
 	$(info make migrate        apply every pending migration)
 	$(info make downgrade-one  undo the last migration)
 	$(info make downgrade-all  undo every migration)
-	$(info make health         check that the database and Qdrant answer)
-	$(info make mcp-server     serve the debate-tools MCP server over stdio)
+	$(info make health         check that the database, Qdrant and the model server answer)
+	$(info make mcp-server ROLE=verifier  serve the debate-tools MCP server over stdio)
+	$(info make mcp-server-http  serve it over HTTP at http://127.0.0.1:8000/mcp)
+	$(info make telemetry-report  sum the traces into latency, error, token and cost tables)
+	$(info make debate         run one debate and print it)
+	$(info make demo           open the debate demo page)
 	$(info make research MOTION="..."  write PRO and CON evidence on a motion to data/research/)
 	$(info make harvest-fact-checks QUERY="..."  merge the Fact Check API's fact checks into data/factchecks.jsonl)
 	$(info make load-motions   write data/motions.jsonl and golden set G5 from the datasets in data/raw/)
@@ -76,7 +80,20 @@ health:
 
 # Silent: make echoes commands to stdout, which carries the MCP protocol.
 mcp-server:
-	@$(APP) mcp-server
+	@$(APP) mcp-server $(if $(ROLE),--role $(ROLE))
+
+mcp-server-http:
+	$(APP) mcp-server --transport http
+
+# Silent: the token is the only line on stdout, so a script can capture it.
+telemetry-report:
+	@$(APP) telemetry-report $(ARGS)
+
+debate:
+	$(APP) debate
+
+demo:
+	uv run streamlit run app/demo.py
 
 # Asks the model server and searches the web: a real run.
 research:

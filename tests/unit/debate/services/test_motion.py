@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock
 import pytest
 
 from arena.debate.helper.motion_dataset_reader import MotionDatasetReader
-from arena.debate.models.motion import MotionLoadSummaryModel
 from arena.debate.services.motion import MOTION_DEV_COUNT, MotionService
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
@@ -16,6 +15,7 @@ from arena.models.motion import (
     KeyPointModel,
     MotionDataset,
     MotionKeyPointsModel,
+    MotionLoadSummaryModel,
     MotionModel,
     MotionSplit,
 )

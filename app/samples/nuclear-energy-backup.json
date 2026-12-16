@@ -1,0 +1,1543 @@
+{
+ "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+ "fake": true,
+ "model": "qwen3.5-4b",
+ "states": [
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [],
+   "claims": [],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "",
+   "result": {},
+   "steps": []
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [],
+   "claims": [],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    }
+   ],
+   "claims": [],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "side": "PRO",
+     "text": "Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "open",
+     "defence": "",
+     "turn": 0
+    }
+   ],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "side": "PRO",
+     "text": "Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "open",
+     "defence": "",
+     "turn": 0
+    }
+   ],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "PRO: Nuclear is necessary for reliable baseload power beyond wind/solar volatility. It reduces carbon emissions threatening food security. Long-term economics favor nuclear due to stable fuel cycles and lower costs than renewables plus storage, with competitive new capacity rates. Geopolitically, it ensures energy independence via domestic uranium, avoiding reliance on volatile oil markets.\n\nCON: (None yet)\n\nImportant Numbers: None cited in PRO speech.",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 23.2
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "side": "PRO",
+     "text": "Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "open",
+     "defence": "",
+     "turn": 0
+    }
+   ],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "PRO: Nuclear is necessary for reliable baseload power beyond wind/solar volatility. It reduces carbon emissions threatening food security. Long-term economics favor nuclear due to stable fuel cycles and lower costs than renewables plus storage, with competitive new capacity rates. Geopolitically, it ensures energy independence via domestic uranium, avoiding reliance on volatile oil markets.\n\nCON: (None yet)\n\nImportant Numbers: None cited in PRO speech.",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 23.2
+    },
+    {
+     "step": "answer",
+     "seconds": 0.0
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    },
+    {
+     "side": "CON",
+     "kind": "opening",
+     "text": "The proposition claims nuclear power is a necessary replacement, but this ignores the fundamental safety record of established technologies and the economic reality of renewable expansion. Nuclear reactors are inherently high-risk facilities where a single accident can cause catastrophic loss of life and long-term environmental contamination, whereas fossil fuel infrastructure has been refined over decades to minimize operational hazards. Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction. The proposition cites a century-long horizon to justify high upfront costs and long build times, yet this ignores the immediate opportunity cost of delaying affordable clean energy while waiting for projects that take over a decade to become operational. We must prioritize proven, scalable solutions like wind and solar that reduce emissions without risking public safety or imposing massive capital burdens on society."
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "side": "PRO",
+     "text": "Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "open",
+     "defence": "",
+     "turn": 0
+    }
+   ],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "PRO: Nuclear is necessary for reliable baseload power beyond wind/solar volatility. It reduces carbon emissions threatening food security. Long-term economics favor nuclear due to stable fuel cycles and lower costs than renewables plus storage, with competitive new capacity rates. Geopolitically, it ensures energy independence via domestic uranium, avoiding reliance on volatile oil markets.\n\nCON: (None yet)\n\nImportant Numbers: None cited in PRO speech.",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 23.2
+    },
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 45.4
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    },
+    {
+     "side": "CON",
+     "kind": "opening",
+     "text": "The proposition claims nuclear power is a necessary replacement, but this ignores the fundamental safety record of established technologies and the economic reality of renewable expansion. Nuclear reactors are inherently high-risk facilities where a single accident can cause catastrophic loss of life and long-term environmental contamination, whereas fossil fuel infrastructure has been refined over decades to minimize operational hazards. Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction. The proposition cites a century-long horizon to justify high upfront costs and long build times, yet this ignores the immediate opportunity cost of delaying affordable clean energy while waiting for projects that take over a decade to become operational. We must prioritize proven, scalable solutions like wind and solar that reduce emissions without risking public safety or imposing massive capital burdens on society."
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "side": "PRO",
+     "text": "Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "open",
+     "defence": "",
+     "turn": 0
+    },
+    {
+     "id": "c2",
+     "side": "CON",
+     "text": "Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "open",
+     "defence": "",
+     "turn": 1
+    }
+   ],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "PRO: Nuclear is necessary for reliable baseload power beyond wind/solar volatility. It reduces carbon emissions threatening food security. Long-term economics favor nuclear due to stable fuel cycles and lower costs than renewables plus storage, with competitive new capacity rates. Geopolitically, it ensures energy independence via domestic uranium, avoiding reliance on volatile oil markets.\n\nCON: (None yet)\n\nImportant Numbers: None cited in PRO speech.",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 23.2
+    },
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 45.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    },
+    {
+     "side": "CON",
+     "kind": "opening",
+     "text": "The proposition claims nuclear power is a necessary replacement, but this ignores the fundamental safety record of established technologies and the economic reality of renewable expansion. Nuclear reactors are inherently high-risk facilities where a single accident can cause catastrophic loss of life and long-term environmental contamination, whereas fossil fuel infrastructure has been refined over decades to minimize operational hazards. Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction. The proposition cites a century-long horizon to justify high upfront costs and long build times, yet this ignores the immediate opportunity cost of delaying affordable clean energy while waiting for projects that take over a decade to become operational. We must prioritize proven, scalable solutions like wind and solar that reduce emissions without risking public safety or imposing massive capital burdens on society."
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "side": "PRO",
+     "text": "Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "open",
+     "defence": "",
+     "turn": 0
+    },
+    {
+     "id": "c2",
+     "side": "CON",
+     "text": "Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "open",
+     "defence": "",
+     "turn": 1
+    }
+   ],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "PRO: Nuclear ensures reliable baseload power, reduces carbon emissions threatening food security, offers long-term economic stability via fuel cycles and lower costs than renewables plus storage, with competitive new capacity rates; ensures energy independence through domestic uranium.\n\nCON: Fossil fuels have a superior safety record over nuclear's high-risk potential for catastrophic accidents. Proven data shows solar and wind paired with storage are cheaper per kilowatt-hour than new nuclear construction. Nuclear projects take over a decade to operationalize, incurring immediate opportunity costs while delaying affordable clean energy.",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 23.2
+    },
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 45.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    },
+    {
+     "side": "CON",
+     "kind": "opening",
+     "text": "The proposition claims nuclear power is a necessary replacement, but this ignores the fundamental safety record of established technologies and the economic reality of renewable expansion. Nuclear reactors are inherently high-risk facilities where a single accident can cause catastrophic loss of life and long-term environmental contamination, whereas fossil fuel infrastructure has been refined over decades to minimize operational hazards. Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction. The proposition cites a century-long horizon to justify high upfront costs and long build times, yet this ignores the immediate opportunity cost of delaying affordable clean energy while waiting for projects that take over a decade to become operational. We must prioritize proven, scalable solutions like wind and solar that reduce emissions without risking public safety or imposing massive capital burdens on society."
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "side": "PRO",
+     "text": "Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 0
+    },
+    {
+     "id": "c2",
+     "side": "CON",
+     "text": "Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "open",
+     "defence": "",
+     "turn": 1
+    }
+   ],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "PRO: Nuclear ensures reliable baseload power, reduces carbon emissions threatening food security, offers long-term economic stability via fuel cycles and lower costs than renewables plus storage, with competitive new capacity rates; ensures energy independence through domestic uranium.\n\nCON: Fossil fuels have a superior safety record over nuclear's high-risk potential for catastrophic accidents. Proven data shows solar and wind paired with storage are cheaper per kilowatt-hour than new nuclear construction. Nuclear projects take over a decade to operationalize, incurring immediate opportunity costs while delaying affordable clean energy.",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 23.2
+    },
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 45.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    },
+    {
+     "step": "answer",
+     "seconds": 25.2
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    },
+    {
+     "side": "CON",
+     "kind": "opening",
+     "text": "The proposition claims nuclear power is a necessary replacement, but this ignores the fundamental safety record of established technologies and the economic reality of renewable expansion. Nuclear reactors are inherently high-risk facilities where a single accident can cause catastrophic loss of life and long-term environmental contamination, whereas fossil fuel infrastructure has been refined over decades to minimize operational hazards. Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction. The proposition cites a century-long horizon to justify high upfront costs and long build times, yet this ignores the immediate opportunity cost of delaying affordable clean energy while waiting for projects that take over a decade to become operational. We must prioritize proven, scalable solutions like wind and solar that reduce emissions without risking public safety or imposing massive capital burdens on society."
+    },
+    {
+     "side": "PRO",
+     "kind": "rebuttal",
+     "text": "Your opponent correctly notes that renewable costs have improved, yet this ignores nuclear's unique ability to provide consistent baseload power without variable weather dependence. While wind and solar can offer lower short-term costs for new projects, they require grid storage to maintain reliability during non-generating hours—a solution that remains prohibitively expensive at scale compared to the steady output of established reactors. Fossil fuel infrastructure is indeed decades-old, but its carbon footprint threatens global food security by accelerating climate change impacts on agriculture and water systems. Nuclear energy displaces these emissions permanently rather than relying on intermittent solutions. Furthermore, your opponent's claim about high opportunity costs overlooks the economic reality that fossil fuels continue to emit greenhouse gases while their extraction often involves environmental damage. New nuclear construction is capital intensive but offers a stable fuel cycle with domestic uranium availability, ensuring long-term energy independence without the volatile market risks of coal or oil. The transition must prioritize proven reliability over perceived short-term savings."
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "side": "PRO",
+     "text": "Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 0
+    },
+    {
+     "id": "c2",
+     "side": "CON",
+     "text": "Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "open",
+     "defence": "",
+     "turn": 1
+    }
+   ],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "PRO: Nuclear ensures reliable baseload power, reduces carbon emissions threatening food security, offers long-term economic stability via fuel cycles and lower costs than renewables plus storage, with competitive new capacity rates; ensures energy independence through domestic uranium.\n\nCON: Fossil fuels have a superior safety record over nuclear's high-risk potential for catastrophic accidents. Proven data shows solar and wind paired with storage are cheaper per kilowatt-hour than new nuclear construction. Nuclear projects take over a decade to operationalize, incurring immediate opportunity costs while delaying affordable clean energy.",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 23.2
+    },
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 45.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    },
+    {
+     "step": "answer",
+     "seconds": 25.2
+    },
+    {
+     "step": "speak",
+     "seconds": 47.4
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    },
+    {
+     "side": "CON",
+     "kind": "opening",
+     "text": "The proposition claims nuclear power is a necessary replacement, but this ignores the fundamental safety record of established technologies and the economic reality of renewable expansion. Nuclear reactors are inherently high-risk facilities where a single accident can cause catastrophic loss of life and long-term environmental contamination, whereas fossil fuel infrastructure has been refined over decades to minimize operational hazards. Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction. The proposition cites a century-long horizon to justify high upfront costs and long build times, yet this ignores the immediate opportunity cost of delaying affordable clean energy while waiting for projects that take over a decade to become operational. We must prioritize proven, scalable solutions like wind and solar that reduce emissions without risking public safety or imposing massive capital burdens on society."
+    },
+    {
+     "side": "PRO",
+     "kind": "rebuttal",
+     "text": "Your opponent correctly notes that renewable costs have improved, yet this ignores nuclear's unique ability to provide consistent baseload power without variable weather dependence. While wind and solar can offer lower short-term costs for new projects, they require grid storage to maintain reliability during non-generating hours—a solution that remains prohibitively expensive at scale compared to the steady output of established reactors. Fossil fuel infrastructure is indeed decades-old, but its carbon footprint threatens global food security by accelerating climate change impacts on agriculture and water systems. Nuclear energy displaces these emissions permanently rather than relying on intermittent solutions. Furthermore, your opponent's claim about high opportunity costs overlooks the economic reality that fossil fuels continue to emit greenhouse gases while their extraction often involves environmental damage. New nuclear construction is capital intensive but offers a stable fuel cycle with domestic uranium availability, ensuring long-term energy independence without the volatile market risks of coal or oil. The transition must prioritize proven reliability over perceived short-term savings."
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "side": "PRO",
+     "text": "Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 0
+    },
+    {
+     "id": "c2",
+     "side": "CON",
+     "text": "Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "open",
+     "defence": "",
+     "turn": 1
+    }
+   ],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "PRO: Nuclear ensures reliable baseload power, reduces carbon emissions threatening food security, offers long-term economic stability via fuel cycles and lower costs than renewables plus storage, with competitive new capacity rates; ensures energy independence through domestic uranium.\n\nCON: Fossil fuels have a superior safety record over nuclear's high-risk potential for catastrophic accidents. Proven data shows solar and wind paired with storage are cheaper per kilowatt-hour than new nuclear construction. Nuclear projects take over a decade to operationalize, incurring immediate opportunity costs while delaying affordable clean energy.",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 23.2
+    },
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 45.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    },
+    {
+     "step": "answer",
+     "seconds": 25.2
+    },
+    {
+     "step": "speak",
+     "seconds": 47.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    },
+    {
+     "side": "CON",
+     "kind": "opening",
+     "text": "The proposition claims nuclear power is a necessary replacement, but this ignores the fundamental safety record of established technologies and the economic reality of renewable expansion. Nuclear reactors are inherently high-risk facilities where a single accident can cause catastrophic loss of life and long-term environmental contamination, whereas fossil fuel infrastructure has been refined over decades to minimize operational hazards. Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction. The proposition cites a century-long horizon to justify high upfront costs and long build times, yet this ignores the immediate opportunity cost of delaying affordable clean energy while waiting for projects that take over a decade to become operational. We must prioritize proven, scalable solutions like wind and solar that reduce emissions without risking public safety or imposing massive capital burdens on society."
+    },
+    {
+     "side": "PRO",
+     "kind": "rebuttal",
+     "text": "Your opponent correctly notes that renewable costs have improved, yet this ignores nuclear's unique ability to provide consistent baseload power without variable weather dependence. While wind and solar can offer lower short-term costs for new projects, they require grid storage to maintain reliability during non-generating hours—a solution that remains prohibitively expensive at scale compared to the steady output of established reactors. Fossil fuel infrastructure is indeed decades-old, but its carbon footprint threatens global food security by accelerating climate change impacts on agriculture and water systems. Nuclear energy displaces these emissions permanently rather than relying on intermittent solutions. Furthermore, your opponent's claim about high opportunity costs overlooks the economic reality that fossil fuels continue to emit greenhouse gases while their extraction often involves environmental damage. New nuclear construction is capital intensive but offers a stable fuel cycle with domestic uranium availability, ensuring long-term energy independence without the volatile market risks of coal or oil. The transition must prioritize proven reliability over perceived short-term savings."
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "side": "PRO",
+     "text": "Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 0
+    },
+    {
+     "id": "c2",
+     "side": "CON",
+     "text": "Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "open",
+     "defence": "",
+     "turn": 1
+    }
+   ],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "PRO: Nuclear ensures reliable baseload power independent of weather, displacing carbon emissions that threaten food security via climate impacts on agriculture and water. It offers long-term economic stability through stable fuel cycles, lower costs than renewables plus storage (prohibitively expensive at scale), and competitive new capacity rates with domestic uranium ensuring energy independence.\n\nCON: Fossil fuels have a superior safety record versus nuclear's high-risk potential for catastrophic accidents. Proven data shows solar/wind plus storage are cheaper per kWh than new nuclear construction. Nuclear projects take over a decade to operationalize, incurring immediate opportunity costs and delaying affordable clean energy.",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 23.2
+    },
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 45.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    },
+    {
+     "step": "answer",
+     "seconds": 25.2
+    },
+    {
+     "step": "speak",
+     "seconds": 47.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    },
+    {
+     "side": "CON",
+     "kind": "opening",
+     "text": "The proposition claims nuclear power is a necessary replacement, but this ignores the fundamental safety record of established technologies and the economic reality of renewable expansion. Nuclear reactors are inherently high-risk facilities where a single accident can cause catastrophic loss of life and long-term environmental contamination, whereas fossil fuel infrastructure has been refined over decades to minimize operational hazards. Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction. The proposition cites a century-long horizon to justify high upfront costs and long build times, yet this ignores the immediate opportunity cost of delaying affordable clean energy while waiting for projects that take over a decade to become operational. We must prioritize proven, scalable solutions like wind and solar that reduce emissions without risking public safety or imposing massive capital burdens on society."
+    },
+    {
+     "side": "PRO",
+     "kind": "rebuttal",
+     "text": "Your opponent correctly notes that renewable costs have improved, yet this ignores nuclear's unique ability to provide consistent baseload power without variable weather dependence. While wind and solar can offer lower short-term costs for new projects, they require grid storage to maintain reliability during non-generating hours—a solution that remains prohibitively expensive at scale compared to the steady output of established reactors. Fossil fuel infrastructure is indeed decades-old, but its carbon footprint threatens global food security by accelerating climate change impacts on agriculture and water systems. Nuclear energy displaces these emissions permanently rather than relying on intermittent solutions. Furthermore, your opponent's claim about high opportunity costs overlooks the economic reality that fossil fuels continue to emit greenhouse gases while their extraction often involves environmental damage. New nuclear construction is capital intensive but offers a stable fuel cycle with domestic uranium availability, ensuring long-term energy independence without the volatile market risks of coal or oil. The transition must prioritize proven reliability over perceived short-term savings."
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "side": "PRO",
+     "text": "Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 0
+    },
+    {
+     "id": "c2",
+     "side": "CON",
+     "text": "Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 1
+    }
+   ],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "PRO: Nuclear ensures reliable baseload power independent of weather, displacing carbon emissions that threaten food security via climate impacts on agriculture and water. It offers long-term economic stability through stable fuel cycles, lower costs than renewables plus storage (prohibitively expensive at scale), and competitive new capacity rates with domestic uranium ensuring energy independence.\n\nCON: Fossil fuels have a superior safety record versus nuclear's high-risk potential for catastrophic accidents. Proven data shows solar/wind plus storage are cheaper per kWh than new nuclear construction. Nuclear projects take over a decade to operationalize, incurring immediate opportunity costs and delaying affordable clean energy.",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 23.2
+    },
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 45.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    },
+    {
+     "step": "answer",
+     "seconds": 25.2
+    },
+    {
+     "step": "speak",
+     "seconds": 47.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    },
+    {
+     "step": "answer",
+     "seconds": 21.3
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    },
+    {
+     "side": "CON",
+     "kind": "opening",
+     "text": "The proposition claims nuclear power is a necessary replacement, but this ignores the fundamental safety record of established technologies and the economic reality of renewable expansion. Nuclear reactors are inherently high-risk facilities where a single accident can cause catastrophic loss of life and long-term environmental contamination, whereas fossil fuel infrastructure has been refined over decades to minimize operational hazards. Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction. The proposition cites a century-long horizon to justify high upfront costs and long build times, yet this ignores the immediate opportunity cost of delaying affordable clean energy while waiting for projects that take over a decade to become operational. We must prioritize proven, scalable solutions like wind and solar that reduce emissions without risking public safety or imposing massive capital burdens on society."
+    },
+    {
+     "side": "PRO",
+     "kind": "rebuttal",
+     "text": "Your opponent correctly notes that renewable costs have improved, yet this ignores nuclear's unique ability to provide consistent baseload power without variable weather dependence. While wind and solar can offer lower short-term costs for new projects, they require grid storage to maintain reliability during non-generating hours—a solution that remains prohibitively expensive at scale compared to the steady output of established reactors. Fossil fuel infrastructure is indeed decades-old, but its carbon footprint threatens global food security by accelerating climate change impacts on agriculture and water systems. Nuclear energy displaces these emissions permanently rather than relying on intermittent solutions. Furthermore, your opponent's claim about high opportunity costs overlooks the economic reality that fossil fuels continue to emit greenhouse gases while their extraction often involves environmental damage. New nuclear construction is capital intensive but offers a stable fuel cycle with domestic uranium availability, ensuring long-term energy independence without the volatile market risks of coal or oil. The transition must prioritize proven reliability over perceived short-term savings."
+    },
+    {
+     "side": "CON",
+     "kind": "rebuttal",
+     "text": "Your opponent correctly identifies renewable energy cost advantages, yet ignores the critical issue of reliability and grid stability. New nuclear projects do not simply 'offer baseload power'; they require decades of construction time before any generation occurs, creating massive opportunity costs that fossil fuels do not face due to their existing infrastructure. Your claim about competitive new capacity rates contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than building nuclear plants from the ground up. Furthermore, your argument that nuclear provides superior reliability overlooks the reality that modern reactor safety records remain far better than they were in past decades, disproving your opponent's claim about high-risk potential for catastrophic accidents. While fossil fuels emit greenhouse gases during operation, their existing infrastructure represents a proven, immediate solution for meeting current energy demands without waiting over ten years for construction completion."
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "side": "PRO",
+     "text": "Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 0
+    },
+    {
+     "id": "c2",
+     "side": "CON",
+     "text": "Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 1
+    }
+   ],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "PRO: Nuclear ensures reliable baseload power independent of weather, displacing carbon emissions that threaten food security via climate impacts on agriculture and water. It offers long-term economic stability through stable fuel cycles, lower costs than renewables plus storage (prohibitively expensive at scale), and competitive new capacity rates with domestic uranium ensuring energy independence.\n\nCON: Fossil fuels have a superior safety record versus nuclear's high-risk potential for catastrophic accidents. Proven data shows solar/wind plus storage are cheaper per kWh than new nuclear construction. Nuclear projects take over a decade to operationalize, incurring immediate opportunity costs and delaying affordable clean energy.",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 23.2
+    },
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 45.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    },
+    {
+     "step": "answer",
+     "seconds": 25.2
+    },
+    {
+     "step": "speak",
+     "seconds": 47.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    },
+    {
+     "step": "answer",
+     "seconds": 21.3
+    },
+    {
+     "step": "speak",
+     "seconds": 48.5
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    },
+    {
+     "side": "CON",
+     "kind": "opening",
+     "text": "The proposition claims nuclear power is a necessary replacement, but this ignores the fundamental safety record of established technologies and the economic reality of renewable expansion. Nuclear reactors are inherently high-risk facilities where a single accident can cause catastrophic loss of life and long-term environmental contamination, whereas fossil fuel infrastructure has been refined over decades to minimize operational hazards. Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction. The proposition cites a century-long horizon to justify high upfront costs and long build times, yet this ignores the immediate opportunity cost of delaying affordable clean energy while waiting for projects that take over a decade to become operational. We must prioritize proven, scalable solutions like wind and solar that reduce emissions without risking public safety or imposing massive capital burdens on society."
+    },
+    {
+     "side": "PRO",
+     "kind": "rebuttal",
+     "text": "Your opponent correctly notes that renewable costs have improved, yet this ignores nuclear's unique ability to provide consistent baseload power without variable weather dependence. While wind and solar can offer lower short-term costs for new projects, they require grid storage to maintain reliability during non-generating hours—a solution that remains prohibitively expensive at scale compared to the steady output of established reactors. Fossil fuel infrastructure is indeed decades-old, but its carbon footprint threatens global food security by accelerating climate change impacts on agriculture and water systems. Nuclear energy displaces these emissions permanently rather than relying on intermittent solutions. Furthermore, your opponent's claim about high opportunity costs overlooks the economic reality that fossil fuels continue to emit greenhouse gases while their extraction often involves environmental damage. New nuclear construction is capital intensive but offers a stable fuel cycle with domestic uranium availability, ensuring long-term energy independence without the volatile market risks of coal or oil. The transition must prioritize proven reliability over perceived short-term savings."
+    },
+    {
+     "side": "CON",
+     "kind": "rebuttal",
+     "text": "Your opponent correctly identifies renewable energy cost advantages, yet ignores the critical issue of reliability and grid stability. New nuclear projects do not simply 'offer baseload power'; they require decades of construction time before any generation occurs, creating massive opportunity costs that fossil fuels do not face due to their existing infrastructure. Your claim about competitive new capacity rates contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than building nuclear plants from the ground up. Furthermore, your argument that nuclear provides superior reliability overlooks the reality that modern reactor safety records remain far better than they were in past decades, disproving your opponent's claim about high-risk potential for catastrophic accidents. While fossil fuels emit greenhouse gases during operation, their existing infrastructure represents a proven, immediate solution for meeting current energy demands without waiting over ten years for construction completion."
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "side": "PRO",
+     "text": "Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 0
+    },
+    {
+     "id": "c2",
+     "side": "CON",
+     "text": "Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 1
+    },
+    {
+     "id": "c3",
+     "side": "CON",
+     "text": "Your claim about competitive new capacity rates contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than building nuclear plants from the ground up.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "open",
+     "defence": "",
+     "turn": 3
+    }
+   ],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "PRO: Nuclear ensures reliable baseload power independent of weather, displacing carbon emissions that threaten food security via climate impacts on agriculture and water. It offers long-term economic stability through stable fuel cycles, lower costs than renewables plus storage (prohibitively expensive at scale), and competitive new capacity rates with domestic uranium ensuring energy independence.\n\nCON: Fossil fuels have a superior safety record versus nuclear's high-risk potential for catastrophic accidents. Proven data shows solar/wind plus storage are cheaper per kWh than new nuclear construction. Nuclear projects take over a decade to operationalize, incurring immediate opportunity costs and delaying affordable clean energy.",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 23.2
+    },
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 45.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    },
+    {
+     "step": "answer",
+     "seconds": 25.2
+    },
+    {
+     "step": "speak",
+     "seconds": 47.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    },
+    {
+     "step": "answer",
+     "seconds": 21.3
+    },
+    {
+     "step": "speak",
+     "seconds": 48.5
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    },
+    {
+     "side": "CON",
+     "kind": "opening",
+     "text": "The proposition claims nuclear power is a necessary replacement, but this ignores the fundamental safety record of established technologies and the economic reality of renewable expansion. Nuclear reactors are inherently high-risk facilities where a single accident can cause catastrophic loss of life and long-term environmental contamination, whereas fossil fuel infrastructure has been refined over decades to minimize operational hazards. Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction. The proposition cites a century-long horizon to justify high upfront costs and long build times, yet this ignores the immediate opportunity cost of delaying affordable clean energy while waiting for projects that take over a decade to become operational. We must prioritize proven, scalable solutions like wind and solar that reduce emissions without risking public safety or imposing massive capital burdens on society."
+    },
+    {
+     "side": "PRO",
+     "kind": "rebuttal",
+     "text": "Your opponent correctly notes that renewable costs have improved, yet this ignores nuclear's unique ability to provide consistent baseload power without variable weather dependence. While wind and solar can offer lower short-term costs for new projects, they require grid storage to maintain reliability during non-generating hours—a solution that remains prohibitively expensive at scale compared to the steady output of established reactors. Fossil fuel infrastructure is indeed decades-old, but its carbon footprint threatens global food security by accelerating climate change impacts on agriculture and water systems. Nuclear energy displaces these emissions permanently rather than relying on intermittent solutions. Furthermore, your opponent's claim about high opportunity costs overlooks the economic reality that fossil fuels continue to emit greenhouse gases while their extraction often involves environmental damage. New nuclear construction is capital intensive but offers a stable fuel cycle with domestic uranium availability, ensuring long-term energy independence without the volatile market risks of coal or oil. The transition must prioritize proven reliability over perceived short-term savings."
+    },
+    {
+     "side": "CON",
+     "kind": "rebuttal",
+     "text": "Your opponent correctly identifies renewable energy cost advantages, yet ignores the critical issue of reliability and grid stability. New nuclear projects do not simply 'offer baseload power'; they require decades of construction time before any generation occurs, creating massive opportunity costs that fossil fuels do not face due to their existing infrastructure. Your claim about competitive new capacity rates contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than building nuclear plants from the ground up. Furthermore, your argument that nuclear provides superior reliability overlooks the reality that modern reactor safety records remain far better than they were in past decades, disproving your opponent's claim about high-risk potential for catastrophic accidents. While fossil fuels emit greenhouse gases during operation, their existing infrastructure represents a proven, immediate solution for meeting current energy demands without waiting over ten years for construction completion."
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "side": "PRO",
+     "text": "Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 0
+    },
+    {
+     "id": "c2",
+     "side": "CON",
+     "text": "Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 1
+    },
+    {
+     "id": "c3",
+     "side": "CON",
+     "text": "Your claim about competitive new capacity rates contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than building nuclear plants from the ground up.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "open",
+     "defence": "",
+     "turn": 3
+    }
+   ],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "PRO: Nuclear ensures reliable baseload power independent of weather, displacing carbon emissions that threaten food security via climate impacts on agriculture and water. It offers long-term economic stability through stable fuel cycles, lower costs than renewables plus storage (prohibitively expensive at scale), and competitive new capacity rates with domestic uranium ensuring energy independence.\n\nCON: Fossil fuels have a superior safety record versus nuclear's high-risk potential for catastrophic accidents. Proven data shows solar/wind plus storage are cheaper per kWh than new nuclear construction. Nuclear projects take over a decade to operationalize, incurring immediate opportunity costs and delaying affordable clean energy.",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 23.2
+    },
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 45.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    },
+    {
+     "step": "answer",
+     "seconds": 25.2
+    },
+    {
+     "step": "speak",
+     "seconds": 47.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    },
+    {
+     "step": "answer",
+     "seconds": 21.3
+    },
+    {
+     "step": "speak",
+     "seconds": 48.5
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 0.0
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    },
+    {
+     "side": "CON",
+     "kind": "opening",
+     "text": "The proposition claims nuclear power is a necessary replacement, but this ignores the fundamental safety record of established technologies and the economic reality of renewable expansion. Nuclear reactors are inherently high-risk facilities where a single accident can cause catastrophic loss of life and long-term environmental contamination, whereas fossil fuel infrastructure has been refined over decades to minimize operational hazards. Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction. The proposition cites a century-long horizon to justify high upfront costs and long build times, yet this ignores the immediate opportunity cost of delaying affordable clean energy while waiting for projects that take over a decade to become operational. We must prioritize proven, scalable solutions like wind and solar that reduce emissions without risking public safety or imposing massive capital burdens on society."
+    },
+    {
+     "side": "PRO",
+     "kind": "rebuttal",
+     "text": "Your opponent correctly notes that renewable costs have improved, yet this ignores nuclear's unique ability to provide consistent baseload power without variable weather dependence. While wind and solar can offer lower short-term costs for new projects, they require grid storage to maintain reliability during non-generating hours—a solution that remains prohibitively expensive at scale compared to the steady output of established reactors. Fossil fuel infrastructure is indeed decades-old, but its carbon footprint threatens global food security by accelerating climate change impacts on agriculture and water systems. Nuclear energy displaces these emissions permanently rather than relying on intermittent solutions. Furthermore, your opponent's claim about high opportunity costs overlooks the economic reality that fossil fuels continue to emit greenhouse gases while their extraction often involves environmental damage. New nuclear construction is capital intensive but offers a stable fuel cycle with domestic uranium availability, ensuring long-term energy independence without the volatile market risks of coal or oil. The transition must prioritize proven reliability over perceived short-term savings."
+    },
+    {
+     "side": "CON",
+     "kind": "rebuttal",
+     "text": "Your opponent correctly identifies renewable energy cost advantages, yet ignores the critical issue of reliability and grid stability. New nuclear projects do not simply 'offer baseload power'; they require decades of construction time before any generation occurs, creating massive opportunity costs that fossil fuels do not face due to their existing infrastructure. Your claim about competitive new capacity rates contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than building nuclear plants from the ground up. Furthermore, your argument that nuclear provides superior reliability overlooks the reality that modern reactor safety records remain far better than they were in past decades, disproving your opponent's claim about high-risk potential for catastrophic accidents. While fossil fuels emit greenhouse gases during operation, their existing infrastructure represents a proven, immediate solution for meeting current energy demands without waiting over ten years for construction completion."
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "side": "PRO",
+     "text": "Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 0
+    },
+    {
+     "id": "c2",
+     "side": "CON",
+     "text": "Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 1
+    },
+    {
+     "id": "c3",
+     "side": "CON",
+     "text": "Your claim about competitive new capacity rates contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than building nuclear plants from the ground up.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 3
+    }
+   ],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "PRO: Nuclear ensures reliable baseload power independent of weather, displacing carbon emissions that threaten food security via climate impacts on agriculture and water. It offers long-term economic stability through stable fuel cycles, lower costs than renewables plus storage (prohibitively expensive at scale), and competitive new capacity rates with domestic uranium ensuring energy independence.\n\nCON: Fossil fuels have a superior safety record versus nuclear's high-risk potential for catastrophic accidents. Proven data shows solar/wind plus storage are cheaper per kWh than new nuclear construction. Nuclear projects take over a decade to operationalize, incurring immediate opportunity costs and delaying affordable clean energy.",
+   "result": {},
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 23.2
+    },
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 45.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    },
+    {
+     "step": "answer",
+     "seconds": 25.2
+    },
+    {
+     "step": "speak",
+     "seconds": 47.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    },
+    {
+     "step": "answer",
+     "seconds": 21.3
+    },
+    {
+     "step": "speak",
+     "seconds": 48.5
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 0.0
+    },
+    {
+     "step": "answer",
+     "seconds": 15.9
+    }
+   ]
+  },
+  {
+   "motion": "Nuclear energy should replace fossil fuels for electricity generation.",
+   "rounds": 2,
+   "turns": [
+    {
+     "side": "PRO",
+     "kind": "opening",
+     "text": "The transition to nuclear power is not merely an option but a necessity because it offers a carbon-free solution where renewables alone cannot guarantee reliability. Fossil fuels remain locked into our grid despite decades of climate warnings, causing emissions that poison the atmosphere and threaten food security through extreme weather events. Nuclear energy provides baseload power without the volatile output swings inherent to wind and solar generation alone, ensuring stable electricity for industries and homes year-round.\n\nThe economics also favor nuclear when viewed over a century-long horizon. While fossil fuel prices fluctuate wildly based on geopolitics, nuclear plants lock in long-term energy costs through predictable fuel cycles and established supply chains. Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.\n\nFinally, we must consider the geopolitical reality that fossil fuels concentrate power in specific regions while nuclear technology allows nations to achieve energy independence through domestic uranium sources. By replacing coal and gas with nuclear infrastructure, we protect national security from volatile oil markets while simultaneously meeting urgent climate targets without compromising our ability to grow a modern economy."
+    },
+    {
+     "side": "CON",
+     "kind": "opening",
+     "text": "The proposition claims nuclear power is a necessary replacement, but this ignores the fundamental safety record of established technologies and the economic reality of renewable expansion. Nuclear reactors are inherently high-risk facilities where a single accident can cause catastrophic loss of life and long-term environmental contamination, whereas fossil fuel infrastructure has been refined over decades to minimize operational hazards. Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction. The proposition cites a century-long horizon to justify high upfront costs and long build times, yet this ignores the immediate opportunity cost of delaying affordable clean energy while waiting for projects that take over a decade to become operational. We must prioritize proven, scalable solutions like wind and solar that reduce emissions without risking public safety or imposing massive capital burdens on society."
+    },
+    {
+     "side": "PRO",
+     "kind": "rebuttal",
+     "text": "Your opponent correctly notes that renewable costs have improved, yet this ignores nuclear's unique ability to provide consistent baseload power without variable weather dependence. While wind and solar can offer lower short-term costs for new projects, they require grid storage to maintain reliability during non-generating hours—a solution that remains prohibitively expensive at scale compared to the steady output of established reactors. Fossil fuel infrastructure is indeed decades-old, but its carbon footprint threatens global food security by accelerating climate change impacts on agriculture and water systems. Nuclear energy displaces these emissions permanently rather than relying on intermittent solutions. Furthermore, your opponent's claim about high opportunity costs overlooks the economic reality that fossil fuels continue to emit greenhouse gases while their extraction often involves environmental damage. New nuclear construction is capital intensive but offers a stable fuel cycle with domestic uranium availability, ensuring long-term energy independence without the volatile market risks of coal or oil. The transition must prioritize proven reliability over perceived short-term savings."
+    },
+    {
+     "side": "CON",
+     "kind": "rebuttal",
+     "text": "Your opponent correctly identifies renewable energy cost advantages, yet ignores the critical issue of reliability and grid stability. New nuclear projects do not simply 'offer baseload power'; they require decades of construction time before any generation occurs, creating massive opportunity costs that fossil fuels do not face due to their existing infrastructure. Your claim about competitive new capacity rates contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than building nuclear plants from the ground up. Furthermore, your argument that nuclear provides superior reliability overlooks the reality that modern reactor safety records remain far better than they were in past decades, disproving your opponent's claim about high-risk potential for catastrophic accidents. While fossil fuels emit greenhouse gases during operation, their existing infrastructure represents a proven, immediate solution for meeting current energy demands without waiting over ten years for construction completion."
+    }
+   ],
+   "claims": [
+    {
+     "id": "c1",
+     "side": "PRO",
+     "text": "Recent global data shows that the cost of new nuclear capacity is competitive with wind and solar combined with storage systems, which are far more expensive to deploy at scale.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 0
+    },
+    {
+     "id": "c2",
+     "side": "CON",
+     "text": "Furthermore, the assertion that nuclear is economically competitive contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than new nuclear construction.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 1
+    },
+    {
+     "id": "c3",
+     "side": "CON",
+     "text": "Your claim about competitive new capacity rates contradicts verified data showing solar and wind paired with storage are now significantly cheaper per kilowatt-hour than building nuclear plants from the ground up.",
+     "label": "Refuted-major",
+     "reason": "FAKE: no trace of this source.",
+     "status": "retracted",
+     "defence": "",
+     "turn": 3
+    }
+   ],
+   "insults": {
+    "PRO": 0,
+    "CON": 0
+   },
+   "summary": "PRO: Nuclear ensures reliable baseload power independent of weather, displacing carbon emissions that threaten food security via climate impacts on agriculture and water. It offers long-term economic stability through stable fuel cycles, lower costs than renewables plus storage (prohibitively expensive at scale), and competitive new capacity rates with domestic uranium ensuring energy independence.\n\nCON: Fossil fuels have a superior safety record versus nuclear's high-risk potential for catastrophic accidents. Proven data shows solar/wind plus storage are cheaper per kWh than new nuclear construction. Nuclear projects take over a decade to operationalize, incurring immediate opportunity costs and delaying affordable clean energy.",
+   "result": {
+    "judge": {
+     "PRO": 70,
+     "CON": 70
+    },
+    "facts": {
+     "PRO": 85.0,
+     "CON": 70.0
+    },
+    "final": {
+     "PRO": 76.0,
+     "CON": 70.0
+    },
+    "winner": "PRO"
+   },
+   "steps": [
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 46.1
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 23.2
+    },
+    {
+     "step": "answer",
+     "seconds": 0.0
+    },
+    {
+     "step": "speak",
+     "seconds": 45.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    },
+    {
+     "step": "answer",
+     "seconds": 25.2
+    },
+    {
+     "step": "speak",
+     "seconds": 47.4
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 32.4
+    },
+    {
+     "step": "answer",
+     "seconds": 21.3
+    },
+    {
+     "step": "speak",
+     "seconds": 48.5
+    },
+    {
+     "step": "check",
+     "seconds": 0.0
+    },
+    {
+     "step": "remember",
+     "seconds": 0.0
+    },
+    {
+     "step": "answer",
+     "seconds": 15.9
+    },
+    {
+     "step": "judge",
+     "seconds": 0.0
+    }
+   ]
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 """create web_searches table
 
 Revision ID: 9da293d3e109
-Revises:
+Revises: 57f40c9134cb
 Create Date: 2026-12-13 23:18:59.590658
 """
 
@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "9da293d3e109"
-down_revision: str | Sequence[str] | None = None
+down_revision: str | Sequence[str] | None = "57f40c9134cb"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

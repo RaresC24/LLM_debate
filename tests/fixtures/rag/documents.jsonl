@@ -1,0 +1,3 @@
+{"url":"https://energy.example/solar","title":"Solar generation log","motion":"energy","published_at":"2026-02-01","text":"Solar output peaked at noon. Heavy clouds reduced generation later."}
+{"url":"https://energy.example/wind","title":"Wind generation log","motion":"energy","published_at":"2026-02-02","text":"Wind turbines generated the most electricity overnight. The wind dropped after sunrise."}
+{"url":"https://transport.example/rail","title":"Rail timetable","motion":"transport","published_at":"2026-02-03","text":"Electric trains carry passengers across the city every fifteen minutes."}

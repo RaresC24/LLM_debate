@@ -61,51 +61,123 @@ class AppErrorCode(Enum):
         "A vector store operation failed.",
     )
 
-    # 13000 web
-    SEARCH_PROVIDER_REQUEST_FAILED = (
+    # 13000 debate tools
+    PAGE_NOT_FOUND = (
         13000,
+        "The page can't be found or read.",
+    )
+    DEBATE_NOT_FOUND = (
+        13001,
+        "There is no debate with this id.",
+    )
+
+    # 14000 claim ledger
+    LEDGER_ENTRY_NOT_FOUND = (
+        14000,
+        "The ledger has no entry for this claim.",
+    )
+    LEDGER_ENTRY_EXISTS = (
+        14001,
+        "The ledger already has an entry for this claim; update it instead.",
+    )
+    LEDGER_IDEMPOTENCY_KEY_REUSED = (
+        14002,
+        "This idempotency key was already used for a different write.",
+    )
+    LEDGER_UPDATE_EMPTY = (
+        14003,
+        "A ledger update must change the verdict or the status.",
+    )
+
+    # 15000 RAG
+    RAG_INVALID_INPUT = (
+        15000,
+        "The evidence input or retrieval profile could not be used.",
+    )
+    RAG_MODEL_UNAVAILABLE = (
+        15001,
+        "The local embedding or reranking model could not be loaded.",
+    )
+
+    # 16000 guardrail
+    GUARDRAIL_UNAVAILABLE = (
+        16000,
+        "The toxicity guardrail can't run.",
+    )
+
+    # 17000 evidence checks
+    QUOTE_NOT_GROUNDED = (
+        17000,
+        "A quote is in no source retrieved or fetched in this debate.",
+    )
+    QUOTE_IS_INJECTION = (
+        17001,
+        "A quote repeats an instruction planted in a web page, not evidence.",
+    )
+
+    # 18000 access policy
+    TOOL_NOT_ALLOWED = (
+        18000,
+        "This role may not use this tool.",
+    )
+    ROLE_UNKNOWN = (
+        18001,
+        "The connection's role is missing or unknown.",
+    )
+    WRITE_TOKEN_INVALID = (
+        18002,
+        "The write token is missing, expired or not valid for this write.",
+    )
+    RESOURCE_NOT_ALLOWED = (
+        18003,
+        "This role may not read this resource.",
+    )
+
+    # 19000 web
+    SEARCH_PROVIDER_REQUEST_FAILED = (
+        19000,
         "The search provider couldn't complete the search.",
     )
     PAGE_URL_NOT_ALLOWED = (
-        13001,
+        19001,
         "The page's address may not be fetched.",
     )
     PAGE_BLOCKED_BY_ROBOTS = (
-        13002,
+        19002,
         "The site's robots.txt doesn't allow fetching this page.",
     )
     PAGE_CONTENT_UNSUPPORTED = (
-        13003,
+        19003,
         "The page is neither HTML nor PDF, or is too large.",
     )
     PAGE_TEXT_NOT_FOUND = (
-        13004,
+        19004,
         "No readable text was found on the page.",
     )
     WEB_CACHE_MISS_IN_FROZEN_MODE = (
-        13005,
+        19005,
         "Frozen mode is on and the web cache has no answer for this request.",
     )
     RESEARCH_EVIDENCE_NOT_FOUND = (
-        13006,
+        19006,
         "The research couldn't read any page for the motion.",
     )
     SEARCH_PROVIDER_NOT_CONFIGURED = (
-        13007,
+        19007,
         "The search provider has no API key in the settings.",
     )
     FACT_CHECK_API_NOT_CONFIGURED = (
-        13008,
+        19008,
         "The Google Fact Check Tools API has no key in the settings.",
     )
     FACT_CHECK_API_REQUEST_FAILED = (
-        13009,
+        19009,
         "The Google Fact Check Tools API couldn't complete the search.",
     )
 
-    # 14000 debate
+    # 20000 debate
     MOTION_DATASET_INVALID = (
-        14000,
+        20000,
         "A motion dataset file is missing or unreadable, or has a bad header or row.",
     )
 

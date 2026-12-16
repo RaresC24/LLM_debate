@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from arena.debate.cli.motion import LoadMotionsCommand
-from arena.debate.models.motion import MotionLoadSummaryModel
 from arena.debate.services.motion import MotionService
+from arena.models.motion import MotionLoadSummaryModel
 
 
 def build_argument_parser() -> ArgumentParser:
