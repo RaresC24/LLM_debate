@@ -82,9 +82,31 @@ class ChatCompletionChoiceModel(BaseModel):
     message: ChatCompletionMessageModel = Field(description="The answer")
 
 
+class ChatCompletionUsageModel(BaseModel):
+    """Tokens a chat completion used, as the model server counts them."""
+
+    prompt_tokens: int = Field(default=0, ge=0, description="Tokens sent")
+    completion_tokens: int = Field(default=0, ge=0, description="Tokens answered")
+
+
 class ChatCompletionResponseModel(BaseModel):
     """Body of a chat completion answer; fields the app doesn't read are ignored."""
 
     choices: list[ChatCompletionChoiceModel] = Field(
         min_length=1, description="The answers; the app asks for one"
     )
+    usage: ChatCompletionUsageModel | None = Field(
+        default=None, description="Tokens used; None when the server doesn't say"
+    )
+
+
+class ModelEntryModel(BaseModel):
+    """One model the model server offers."""
+
+    id: str = Field(description="Name of the model, as requests name it")
+
+
+class ModelListResponseModel(BaseModel):
+    """Body of the model list answer; fields the app doesn't read are ignored."""
+
+    data: list[ModelEntryModel] = Field(description="The models the server offers")

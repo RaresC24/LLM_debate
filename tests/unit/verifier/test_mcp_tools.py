@@ -54,6 +54,7 @@ def app_context(answer) -> MagicMock:
     server tests mock it."""
     context = MagicMock()
     context.rag_retrieval.search = AsyncMock(side_effect=answer)
+    context.build_audit_log_service.return_value.record = AsyncMock()
     return context
 
 

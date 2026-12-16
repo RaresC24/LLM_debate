@@ -12,6 +12,7 @@ from arena.cli.app import CommandLineApp
 from arena.config.settings import AppSettings, VectorStoreSettings, get_settings
 from arena.helper.llm_client import LlmClient
 from arena.mcp.server import DebateToolsServer
+from arena.models.safety import AgentRole
 from arena.rag.chunking import chunk_spans
 from arena.rag.constants import VECTOR_SIZE
 from arena.rag.embeddings import WORD, Embedding, sparse_vector
@@ -223,7 +224,7 @@ async def test_mcp_retrieves_persisted_evidence(
     settings = AppSettings(vector_store=VectorStoreSettings(local_path=":memory:"))
     async with AppContext.open(settings) as app:
         await app.rag_ingestion.ingest(Document(url=SOLAR_URL, text=SOLAR))
-        server = DebateToolsServer(app)
+        server = DebateToolsServer(app, AgentRole.VERIFIER)
         async with Client(server.mcp_server) as client:
             result = await client.call_tool(
                 "retrieve_evidence",

@@ -118,6 +118,8 @@ async def open_mcp_tools(
     """The verifier's tools on the debate-tools server, run in this process and
     reached through an in-memory MCP client, as main's own tests reach it."""
     from arena.mcp.server import DebateToolsServer
+    from arena.models.safety import AgentRole
 
-    async with Client(DebateToolsServer(app_context).mcp_server) as client:
+    server = DebateToolsServer(app_context, AgentRole.VERIFIER)
+    async with Client(server.mcp_server) as client:
         yield await mcp_toolbox(client, method)

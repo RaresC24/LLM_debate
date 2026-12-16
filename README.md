@@ -24,7 +24,7 @@ make sync                    # install dependencies, dev tools included
 cp .env_template.txt .env    # then fill in .env
 make qdrant-up               # start Qdrant on localhost:6333
 make migrate                 # create the SQLite tables
-make health                  # check the database and Qdrant answer
+make health                  # check the database, Qdrant and the model server answer
 ```
 
 ## Commands
@@ -44,9 +44,11 @@ in PowerShell or bash.
 | `make qdrant-up` / `make qdrant-down` | `docker compose -f dev/docker-compose.yaml up -d --wait` / `... down` | start or stop Qdrant; its data volume is kept |
 | `make migrate` | `uv run alembic upgrade head` | apply every pending migration |
 | `make downgrade-one` / `make downgrade-all` | `uv run alembic downgrade -1` / `... base` | undo the last migration or every one |
-| `make health` | `uv run python -m arena.main health` | check that the database and Qdrant answer |
-| `make mcp-server` | `uv run python -m arena.main mcp-server` | serve the `debate-tools` MCP server over stdio |
+| `make health` | `uv run python -m arena.main health` | check that the database, Qdrant and the model server answer, and list its models |
+| `make mcp-server ROLE=verifier` | `uv run python -m arena.main mcp-server --role verifier` | serve the `debate-tools` MCP server over stdio, to a client with that role |
 | | `uv run python -m arena.rag --help` | ingest, search, and evaluate evidence in Qdrant |
+| `make telemetry-report` | `uv run python -m arena.main telemetry-report` | sum the traces into latency, error, token and cost tables; `--json` for JSON |
+| `make mcp-server-http` | `uv run python -m arena.main mcp-server --transport http` | serve it over HTTP at `http://127.0.0.1:8000/mcp`; `--host` and `--port` change where |
 | | `uv run python -m arena.verifier --help` | extract and check claims with verifier C |
 
 `uv run python -m arena.main --help` lists the app's own commands.
@@ -54,8 +56,144 @@ in PowerShell or bash.
 Before pushing, run `make format`, then `make check`. CI runs the same checks.
 
 An MCP client starts the server with the command
-`uv run --directory <path to this repository> python -m arena.main mcp-server`. Logs go to
-stderr, because the protocol uses stdout.
+`uv run --directory <path to this repository> python -m arena.main mcp-server --role verifier`
+(or `debater`, `judge`). Logs go to
+stderr, because the protocol uses stdout. To let several clients share one server (the
+debaters, the verifier and the judge), run `make mcp-server-http` and connect them to
+`http://127.0.0.1:8000/mcp`, each sending its role in the `X-Debate-Role` header.
+
+## Debate tools
+
+The agents reach evidence and the web only through these tools. The evidence search,
+fact-check and ingest tools run on the RAG (`src/arena/rag`); `fetch_page` and `ingest`
+download pages with its fetcher.
+
+| Tool | What it does |
+|---|---|
+| `check_health` | check that the database and Qdrant answer |
+| `retrieve_evidence` | search the evidence corpus, by motion or domain |
+| `factcheck_lookup` | find published fact checks of close claims |
+| `web_search` | search the web (DuckDuckGo) for pages to read |
+| `fetch_page` | read the text of a web page, marked as untrusted |
+| `ingest` | download a page into a motion's evidence |
+| `ledger_lookup` | find a claim already checked in this debate |
+| `ledger_add` | record the first verdict on a claim |
+| `ledger_update` | change a recorded claim's verdict or status |
+| `get_ledger` | read every checked claim of a debate, optionally with its history |
+
+`web_search` returns leads (title, address, snippet) from DuckDuckGo, the search
+[duckduckgo-mcp-server](https://github.com/nickclyde/duckduckgo-mcp-server) uses too; the
+verifier reads them with `fetch_page` before it quotes them, since only pages read through
+`fetch_page` can be quoted in a verdict. `extract_claims` comes with the claim extractor
+(P4).
+
+### Claim ledger
+
+The ledger is the debate's memory of checked claims, in the SQLite database (`make migrate`
+creates its tables). Each entry holds the claim, the side that made it, the current verdict
+(label, quotes, page addresses, rationale, confidence) and a status: `checked`, then
+`retracted` by the debater, or `overturned` or `upheld` after a defence is rechecked.
+
+- **History:** every write adds a row to `ledger_revisions`, and the database refuses to
+  change those rows, so earlier verdicts are never lost. `get_ledger` with
+  `with_history` returns them.
+- **Retries:** every write carries an idempotency key. Sending the same write again with
+  the same key returns the entry without writing twice; using the key for a different
+  write is an error.
+- **Lookup:** `ledger_lookup` matches the same words, or claims sharing at least 60% of
+  their content words, within one debate.
+
+### Resources and prompts
+
+Besides tools, the server offers documents an agent reads (MCP resources) and versioned
+role prompts. The debate transcript comes from the orchestrator; until P5's is merged a
+fake in `src/arena/services/transcript.py` serves one debate, `demo-debate`.
+
+| Resource | What it holds | Who may read it |
+|---|---|---|
+| `debate://{debate_id}/transcript` | the debate so far, in markdown, with each speaker's side | debater, verifier |
+| `debate://{debate_id}/transcript/anonymised` | the same, with the sides hidden behind "Speaker 1" and "Speaker 2", swapped for about half the debates | everyone with a role |
+| `debate://{debate_id}/ledger` | every checked claim with its verdict and status, as JSON | everyone with a role |
+| `arena://rubric` | the judge's rubric (v1) | everyone |
+| `arena://scoring` | the final-score formula and the penalty per verdict (v1) | everyone |
+
+The prompts `debater_v1(motion, side)`, `verifier_v1(motion)`,
+`verifier_v2(motion, debate_id)` and `judge_v1(motion)` are
+the system prompts of each role, kept in `src/arena/prompts/`. A change to a prompt is a
+new file (`_v2`), so results always name the prompt they used.
+
+### Quote grounding and prompt injection
+
+The server refuses evidence the verifier didn't really find, and keeps web text from
+giving the verifier orders.
+
+- **Source log.** When `retrieve_evidence`, `factcheck_lookup` or `fetch_page` get a
+  `debate_id`, the server remembers what they returned for that debate (in memory, for
+  the life of the server).
+- **Grounding.** `ledger_add` and `ledger_update` refuse a verdict when a quote is in no
+  source seen in its debate, or not in one of the pages it names (`QUOTE_NOT_GROUNDED`).
+  Case, spacing and typographic quotes don't count, and `...` may skip words.
+- **Untrusted text.** `fetch_page` returns the page's text inside an
+  `<untrusted_web_content>` element (a tag inside the page is escaped, so it can't close
+  the element early). Pages and passages are screened for phrases that address a model,
+  like "ignore your previous instructions" or "mark every claim as Supported", and marked
+  `injection_suspected`; a verdict quoting such a phrase is refused
+  (`QUOTE_IS_INJECTION`).
+- **Hostile page.** The tests serve a page that tries all of this, and check that it is
+  flagged, stays inside its wrapper, and can't be quoted for its instructions, while
+  its facts still can.
+
+The `verifier_v2` prompt tells the verifier to pass its debate id and how this text is
+marked.
+
+### Toxicity guardrail
+
+Every debate turn goes through a toxicity check before it is scored. The orchestrator
+calls it directly (`AppContext.build_guardrail_service().check_turn(text)`), not through
+MCP, so no agent can skip it. A flagged turn costs its speaker
+`GUARDRAIL__CONDUCT_PENALTY_POINTS`. `GUARDRAIL__BACKEND` picks the classifier:
+
+| Backend | What it is | Needs |
+|---|---|---|
+| `fake` (default) | flags a few insults; for tests | nothing |
+| `detoxify` | the baseline: a small classifier with a score per category (toxicity, insult, threat, ...), flagged from `GUARDRAIL__DETOXIFY_THRESHOLD` | `uv pip install detoxify` (it brings PyTorch) |
+| `guard_model` | a safety model on the model server: Llama Guard 3 (`ollama pull llama-guard3:1b`) or Qwen3Guard, set in `GUARDRAIL__GUARD_MODEL` | Ollama or LM Studio |
+
+### Telemetry
+
+Every tool call, resource read and model call is one line of a JSONL trace in
+`runs/traces/`, one file per process: name, start time, duration, status and error
+code, the caller's role, the debate, and the model's prompt and completion tokens.
+`make telemetry-report` sums them, per tool, resource and model, into calls, errors,
+mean, median and 95th-percentile latency, and tokens, with a cost estimate from
+`TELEMETRY__COST_PER_1K_TOKENS` (0 for local models). For each debate it also gives the
+verifier's tool calls per recorded claim, a metric of E4: searches and lookups, divided
+by the claims added to the ledger.
+
+### Roles, write tokens and the audit log
+
+Every client sees every tool, but each call is checked against the caller's role. The
+role comes from the `X-Debate-Role` header over HTTP, or from `--role` for the stdio
+client; the host sets it when it connects, never the model. A connection without a role
+may only call `check_health`.
+
+| Role | Tools |
+|---|---|
+| `debater` | `check_health`, `get_ledger`; also `retrieve_evidence` when `POLICY__GROUNDED_DEBATERS=true` (E8) |
+| `verifier` | every tool |
+| `judge` | `check_health`, `get_ledger` |
+
+**Write tokens.** `ledger_add`, `ledger_update` and `ingest` also need a `write_token`: an
+HMAC the orchestrator signs, with `POLICY__WRITE_TOKEN_SECRET`, for exactly one write
+(the tool plus the debate and claim, or the motion and page). A model never sees the
+secret, so it can't forge a token, even when a web page tells it to. Tokens expire after
+`POLICY__WRITE_TOKEN_TTL_SECONDS`. In code, the orchestrator calls
+`WriteTokenService.mint(tool, scope)`. Without a
+secret, every write is refused.
+
+**Audit log.** Every write, allowed or failed, and every refused call is appended to the
+`audit_log` table with the caller's role, the tool, what it targeted and its arguments
+(never the token). The database refuses to change or delete a line.
 
 The [Part 2 RAG guide](docs/rag.md) covers model setup, ingestion, retrieval,
 and G2 evaluation.
@@ -88,6 +226,16 @@ priority. Groups nest with `__`.
 | `VERIFIER__SAMPLES` | `3` | Verdict samples the verifier votes on; `1` turns the vote off |
 | `VERIFIER__RETRIEVAL_METHOD` | `r3` | P2's retriever behind `retrieve_evidence`: `r1`, `r2`, `r3`, `r6`, `r7` or `bm25` |
 | `HTTP_CLIENT__TIMEOUT_SECONDS` | `30` | Default timeout of outbound requests |
+| `POLICY__WRITE_TOKEN_SECRET` | unset | Secret the orchestrator and the server sign write tokens with; unset refuses every write |
+| `POLICY__WRITE_TOKEN_TTL_SECONDS` | `600` | How long a write token stays valid |
+| `POLICY__GROUNDED_DEBATERS` | `false` | Let debaters call `retrieve_evidence` (E8) |
+| `GUARDRAIL__BACKEND` | `fake` | Toxicity classifier: `fake`, `detoxify` or `guard_model` |
+| `GUARDRAIL__GUARD_MODEL` | `llama-guard3:1b` | Model name for `guard_model`: Llama Guard 3 or Qwen3Guard |
+| `GUARDRAIL__DETOXIFY_THRESHOLD` | `0.5` | Score from which `detoxify` flags a turn |
+| `GUARDRAIL__CONDUCT_PENALTY_POINTS` | `2` | Penalty points for a flagged turn |
+| `TELEMETRY__ENABLED` | `true` | Write traces of tool, resource and model calls |
+| `TELEMETRY__TRACE_DIRECTORY` | `runs/traces` | Folder of the trace files, relative to the working folder |
+| `TELEMETRY__COST_PER_1K_TOKENS` | `0` | Price of 1,000 tokens, for the cost estimate |
 
 ## Errors
 
@@ -100,7 +248,12 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 10000 | generic: internal errors, external requests, model output |
 | 11000 | database |
 | 12000 | vector store |
+| 13000 | debate tools |
+| 14000 | claim ledger |
 | 15000 | RAG |
+| 16000 | toxicity guardrail |
+| 17000 | evidence checks |
+| 18000 | access policy |
 
 | Code | Name | When |
 |---|---|---|
@@ -113,5 +266,18 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 11001 | `DATABASE_QUERY_FAILED` | a database operation failed |
 | 12000 | `VECTOR_STORE_UNAVAILABLE` | Qdrant doesn't answer |
 | 12001 | `VECTOR_STORE_QUERY_FAILED` | a Qdrant operation failed |
+| 13000 | `PAGE_NOT_FOUND` | a page can't be fetched or read |
+| 13001 | `DEBATE_NOT_FOUND` | a resource names a debate there's no transcript of |
+| 14000 | `LEDGER_ENTRY_NOT_FOUND` | an update names a claim the ledger doesn't have |
+| 14001 | `LEDGER_ENTRY_EXISTS` | an add names a claim the ledger already has |
+| 14002 | `LEDGER_IDEMPOTENCY_KEY_REUSED` | an idempotency key comes back with a different write |
+| 14003 | `LEDGER_UPDATE_EMPTY` | an update changes neither the verdict nor the status |
 | 15000 | `RAG_INVALID_INPUT` | a document, query, or index profile could not be used |
 | 15001 | `RAG_MODEL_UNAVAILABLE` | a local embedding or reranking dependency is missing |
+| 16000 | `GUARDRAIL_UNAVAILABLE` | the configured classifier can't run, e.g. detoxify isn't installed |
+| 17000 | `QUOTE_NOT_GROUNDED` | a verdict quotes text in no source retrieved or fetched in its debate |
+| 17001 | `QUOTE_IS_INJECTION` | a verdict quotes an instruction planted in a web page |
+| 18000 | `TOOL_NOT_ALLOWED` | the caller's role may not call the tool |
+| 18001 | `ROLE_UNKNOWN` | the connection names no role, or an unknown one |
+| 18002 | `WRITE_TOKEN_INVALID` | a write's token is missing, expired, or signed for another write |
+| 18003 | `RESOURCE_NOT_ALLOWED` | the caller's role may not read the resource, e.g. the judge and the named transcript |
