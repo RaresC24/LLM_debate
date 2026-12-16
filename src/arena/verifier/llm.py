@@ -182,7 +182,9 @@ class StructuredModel(Generic[T]):
         msgs = list(messages)
         js = self.schema.model_json_schema() if self.send_schema else None
         last_err: Exception | None = None
+        tries = 0
         for _ in range(self.max_retries + 1):
+            tries += 1
             try:
                 raw = await self.backend.complete(
                     msgs, temperature=temperature, json_schema=js, think=think
@@ -212,6 +214,6 @@ class StructuredModel(Generic[T]):
                     },
                 ]
         raise StructuredOutputError(
-            f"{self.schema.__name__}: no valid output after {self.max_retries + 1} "
-            f"tries: {last_err}"
+            f"{self.schema.__name__}: no valid output after {tries} "
+            f"{'try' if tries == 1 else 'tries'}: {last_err}"
         )

@@ -152,3 +152,11 @@ async def test_a_dead_model_server_reaches_the_verifier_as_unreachable():
         await backend.complete(HI)
     assert raised.value.error_code is AppErrorCode.EXTERNAL_SERVICE_UNREACHABLE
     assert rides_out(raised.value)
+
+
+@pytest.mark.asyncio
+async def test_the_error_says_how_many_tries_were_made():
+    with pytest.raises(StructuredOutputError, match="after 1 try:"):
+        await StructuredModel(FaultyBackend("timeout"), Answer).generate(HI)
+    with pytest.raises(StructuredOutputError, match="after 3 tries:"):
+        await StructuredModel(FaultyBackend("bad_json"), Answer).generate(HI)
