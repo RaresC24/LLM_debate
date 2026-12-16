@@ -49,6 +49,7 @@ in PowerShell or bash.
 | | `uv run python -m arena.rag --help` | ingest, search, and evaluate evidence in Qdrant |
 | `make telemetry-report` | `uv run python -m arena.main telemetry-report` | sum the traces into latency, error, token and cost tables; `--json` for JSON |
 | `make mcp-server-http` | `uv run python -m arena.main mcp-server --transport http` | serve it over HTTP at `http://127.0.0.1:8000/mcp`; `--host` and `--port` change where |
+| | `uv run python -m arena.verifier --help` | extract and check claims with verifier C |
 
 `uv run python -m arena.main --help` lists the app's own commands.
 
@@ -203,6 +204,11 @@ secret, every write is refused.
 The [Part 2 RAG guide](docs/rag.md) covers model setup, ingestion, retrieval,
 and G2 evaluation.
 
+## Debate tools and verifier training
+
+Run the claim extractor, Judge D, and the verifier tools from the repository root. See
+[the Part 6 guide](docs/part6.md) for commands, fixtures, and the optional GPU workflow.
+
 ## Configuration
 
 Settings come from the environment and from `.env`. Variables set in the environment take
@@ -220,6 +226,11 @@ priority. Groups nest with `__`.
 | `LLM__BASE_URL` | `http://localhost:11434/v1` | OpenAI-compatible API of the model server: Ollama at `:11434/v1`, LM Studio at `:1234/v1` |
 | `LLM__API_KEY` | unset | API key of the model server; unset for local ones |
 | `LLM__TIMEOUT_SECONDS` | `300` | Timeout of one model call |
+| `VERIFIER__MODEL` | `qwen3:8b` | Model verifier C asks |
+| `VERIFIER__THINK` | `false` | Let the verifier's model reason before it answers (slower, Qwen3 only) |
+| `VERIFIER__MAX_TOOL_CALLS` | `8` | Tool calls the verifier may make per claim |
+| `VERIFIER__SAMPLES` | `3` | Verdict samples the verifier votes on; `1` turns the vote off |
+| `VERIFIER__RETRIEVAL_METHOD` | `r3` | P2's retriever behind `retrieve_evidence`: `r1`, `r2`, `r3`, `r6`, `r7` or `bm25` |
 | `HTTP_CLIENT__TIMEOUT_SECONDS` | `30` | Default timeout of outbound requests |
 | `POLICY__WRITE_TOKEN_SECRET` | unset | Secret the orchestrator and the server sign write tokens with; unset refuses every write |
 | `POLICY__WRITE_TOKEN_TTL_SECONDS` | `600` | How long a write token stays valid |

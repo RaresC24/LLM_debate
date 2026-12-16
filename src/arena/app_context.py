@@ -4,7 +4,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime
 from functools import cached_property
 from pathlib import Path
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from arena.config.logging import get_logger
 from arena.config.settings import AppSettings
@@ -33,6 +33,12 @@ from arena.services.source_log import SourceLog
 from arena.services.transcript import FakeTranscriptReader, TranscriptReader
 from arena.services.write_token import WriteTokenService
 from arena.vector_store.vector_store import VectorStore
+
+if TYPE_CHECKING:
+    from arena.verifier.llm import LlmClientBackend
+    from arena.verifier.settings import VerifierSettings
+    from arena.verifier.tools import ToolBox
+    from arena.verifier.verifier import Verifier
 
 logger = get_logger(__name__)
 
@@ -217,6 +223,43 @@ class AppContext:
                 llm_client, guardrail_settings.guard_model
             )
         return FakeToxicityClassifier()
+
+    def build_verifier_backend(self, model_name: str) -> "LlmClientBackend":
+        """
+        Build the verifier's connection to one model, over the shared model client.
+
+        :param model_name: Model to ask, as the model server names it
+        :return: A chat backend for the verifier's agents
+        """
+        # imported here: the verifier loads LangGraph, which other commands don't need
+        from arena.verifier.llm import LlmClientBackend
+
+        return LlmClientBackend(self._llm_client, model_name)
+
+    def build_verifier(self, tools: "ToolBox") -> "Verifier":
+        """
+        Build verifier C with the verifier settings: the LLM claim extractor, then the
+        agent for each claim.
+
+        :param tools: The tools the agent may call: the MCP server's, opened with
+            `arena.verifier.mcp_tools.open_mcp_tools`, or test fakes
+        :return: The verifier
+        """
+        from arena.verifier.verifier import make_verifier
+
+        settings = self.verifier_settings
+        return make_verifier(
+            self.build_verifier_backend(settings.model),
+            tools,
+            think=settings.think,
+            max_calls=settings.max_tool_calls,
+            samples=settings.samples,
+        )
+
+    @property
+    def verifier_settings(self) -> "VerifierSettings":
+        """The verifier's model and limits."""
+        return self._app_settings.verifier
 
     @property
     def http_client(self) -> HttpClient:

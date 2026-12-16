@@ -84,6 +84,23 @@ class TestLlmClient:
             "content": "Check the claim.",
         }
         assert "response_format" not in request_body
+        assert "reasoning_effort" not in request_body
+
+    @pytest.mark.asyncio
+    async def test_complete_sends_the_reasoning_effort(self) -> None:
+        sent_requests: list[httpx.Request] = []
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            sent_requests.append(request)
+            return httpx.Response(200, json=build_chat_completion("Refuted."))
+
+        # Ollama ignores Qwen3's "/no_think"; only reasoning_effort "none" turns its
+        # thinking off
+        await build_llm_client(answer).complete(
+            MODEL_NAME, build_llm_messages(), reasoning_effort="none"
+        )
+
+        assert json.loads(sent_requests[0].content)["reasoning_effort"] == "none"
 
     @pytest.mark.asyncio
     async def test_complete_structured_returns_the_validated_answer(self) -> None:

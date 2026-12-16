@@ -6,6 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from arena.models.safety import GuardrailBackend
 from arena.rag.settings import RagSettings
+from arena.verifier.settings import VerifierSettings
 
 
 class Environment(StrEnum):
@@ -172,6 +173,9 @@ class AppSettings(BaseSettings):
     )
     llm: LlmSettings = Field(default_factory=LlmSettings, description="Model server")
     rag: RagSettings = Field(default_factory=RagSettings)
+    verifier: VerifierSettings = Field(
+        default_factory=VerifierSettings, description="Verifier C"
+    )
     http_client: HttpClientSettings = Field(
         default_factory=HttpClientSettings, description="Outbound HTTP requests"
     )

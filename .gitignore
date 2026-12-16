@@ -18,5 +18,8 @@ var/
 .vscode/
 .DS_Store
 
-# Call traces written by the app
-runs/
+# Local verifier datasets and training outputs
+/data/averitec/
+/runs/
+/arena/data/averitec/
+/arena/runs/
