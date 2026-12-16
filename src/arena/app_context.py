@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
+from functools import cached_property
 from typing import Self
 
 from arena.config.logging import get_logger
@@ -7,6 +8,11 @@ from arena.config.settings import AppSettings
 from arena.database.database import Database
 from arena.helper.http_client import HttpClient
 from arena.helper.llm_client import LlmClient
+from arena.rag.embeddings import LocalEmbedder, LocalReranker
+from arena.rag.ingest import Ingestion
+from arena.rag.retrieve import Retrieval
+from arena.rag.settings import RagSettings
+from arena.rag.store import EvidenceStore
 from arena.services.health import HealthService
 from arena.vector_store.vector_store import VectorStore
 
@@ -81,3 +87,42 @@ class AppContext:
         :return: A health service over this context's stores
         """
         return HealthService(self._app_settings.app, self._database, self._vector_store)
+
+    @property
+    def http_client(self) -> HttpClient:
+        """The shared HTTP client for integrations that read external sources."""
+        return self._http_client
+
+    @property
+    def rag_settings(self) -> RagSettings:
+        """The active retrieval and indexing profile."""
+        return self._app_settings.rag
+
+    @cached_property
+    def rag_store(self) -> EvidenceStore:
+        """RAG collections built over the open Qdrant connection."""
+        return EvidenceStore(
+            self._vector_store.qdrant_client,
+            self.rag_settings,
+            embedded=self._app_settings.vector_store.local_path is not None,
+        )
+
+    @cached_property
+    def _rag_embedder(self) -> LocalEmbedder:
+        return LocalEmbedder(self.rag_settings)
+
+    @cached_property
+    def rag_ingestion(self) -> Ingestion:
+        """Share the embedding cache and collection checks with retrieval."""
+        return Ingestion(self.rag_store, self._rag_embedder, self.rag_settings)
+
+    @cached_property
+    def rag_retrieval(self) -> Retrieval:
+        """Build the retrieval service without loading model weights at startup."""
+        return Retrieval(
+            self.rag_store,
+            self._rag_embedder,
+            LocalReranker(self.rag_settings),
+            self._llm_client,
+            self.rag_settings,
+        )

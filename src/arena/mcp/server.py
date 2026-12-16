@@ -12,7 +12,7 @@ from arena.app_context import AppContext
 from arena.config.logging import get_logger
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
-from arena.mcp import health
+from arena.mcp import health, rag
 
 logger = get_logger(__name__)
 
@@ -36,6 +36,8 @@ class DebateToolsServer:
             MCP_SERVER_NAME, lifespan=self._open_lifespan
         )
         self._add_tool(health.check_health)
+        self._add_tool(rag.retrieve_evidence)
+        self._add_tool(rag.factcheck_lookup)
 
     @property
     def mcp_server(self) -> MCPServer[AppContext]:
