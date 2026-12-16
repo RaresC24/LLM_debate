@@ -50,6 +50,8 @@ in PowerShell or bash.
 | `make telemetry-report` | `uv run python -m arena.main telemetry-report` | sum the traces into latency, error, token and cost tables; `--json` for JSON |
 | `make mcp-server-http` | `uv run python -m arena.main mcp-server --transport http` | serve it over HTTP at `http://127.0.0.1:8000/mcp`; `--host` and `--port` change where |
 | | `uv run python -m arena.verifier --help` | extract and check claims with verifier C |
+| `make debate` | `uv run python -m arena.main debate` | run one debate and print it; see Debates |
+| `make demo` | `uv run streamlit run app/demo.py` | open the demo page: a live debate, or a replay |
 
 `uv run python -m arena.main --help` lists the app's own commands.
 
@@ -203,6 +205,39 @@ and G2 evaluation.
 Run the claim extractor, Judge D, and the verifier tools from the repository root. See
 [the Part 6 guide](docs/part6.md) for commands, fixtures, and the optional GPU workflow.
 
+## Debates
+
+`uv run python -m arena.main debate "<motion>" --rounds 3` runs a debate between two
+players on the model server; the database and Qdrant aren't needed. The code is in
+`src/arena/debate/`. `host.py` runs these steps and saves after each one:
+
+```text
+answer -> speak -> check -> remember -> answer -> speak -> ... -> answer -> judge
+```
+
+- **answer:** the next player retracts or defends, once, each of its refuted claims
+- **speak:** it gives a speech, knowing the summary, the last speech and the refuted claims
+- **check:** the fact-checker and the insult check read the speech
+- **remember:** the summary is updated
+- **judge:** the judge scores the arguments and `scoring.py` computes the winner
+
+The same command continues a debate that stopped, or shows a finished one again. `--new`
+starts it over. The fact-checker (P4), the insult check (P3) and the judge (P6) aren't
+connected yet: without `--fake` nothing is checked and nobody wins, and with `--fake` the
+verdicts and scores are made up. Their interfaces are in `checkers.py`, and
+`AppContext.build_debate_host` is the place to plug them in.
+
+The players read a short **summary** of the debate and the opponent's last speech. With
+`--memory trimming` they read only the last 2 speeches, word for word. To compare the two:
+
+```bash
+uv run python -m arena.main compare-memory
+```
+
+It gives both memories the same 8 speeches, which have 16 known points, and prints how
+many points the next player can still see, how many words it reads and the time spent.
+It shows what is remembered, not which memory makes a player debate better.
+
 ## Configuration
 
 Settings come from the environment and from `.env`. Variables set in the environment take
@@ -226,6 +261,8 @@ priority. Groups nest with `__`.
 | `VERIFIER__SAMPLES` | `3` | Verdict samples the verifier votes on; `1` turns the vote off |
 | `VERIFIER__RETRIEVAL_METHOD` | `r3` | P2's retriever behind `retrieve_evidence`: `r1`, `r2`, `r3`, `r6`, `r7` or `bm25` |
 | `HTTP_CLIENT__TIMEOUT_SECONDS` | `30` | Default timeout of outbound requests |
+| `DEBATE__MODEL_NAME` | `qwen3.5-4b` | Model of the debaters, as the model server names it |
+| `DEBATE__SAVE_FILE` | `runs/debates.sqlite` | SQLite file of the saved debates |
 | `POLICY__WRITE_TOKEN_SECRET` | unset | Secret the orchestrator and the server sign write tokens with; unset refuses every write |
 | `POLICY__WRITE_TOKEN_TTL_SECONDS` | `600` | How long a write token stays valid |
 | `POLICY__GROUNDED_DEBATERS` | `false` | Let debaters call `retrieve_evidence` (E8) |
