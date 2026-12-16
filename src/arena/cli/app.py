@@ -20,6 +20,7 @@ from arena.exceptions.app_exception import AppException
 from arena.helper.request_context import RequestContext
 from arena.web.cli.fact_check import HarvestFactChecksCommand
 from arena.web.cli.research import ResearchCommand
+from arena.web.cli.research_coverage import MeasureResearchCoverageCommand
 
 logger = get_logger(__name__)
 
@@ -101,6 +102,7 @@ class CommandLineApp:
             ResearchCommand(),
             HarvestFactChecksCommand(),
             LoadMotionsCommand(),
+            MeasureResearchCoverageCommand(),
             RagCommand(),
             TelemetryReportCommand(),
             VerifierCommand(),

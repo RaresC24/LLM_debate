@@ -4,12 +4,14 @@ from typing import Any
 from uuid import UUID
 
 from arena.models.http import HttpResponseModel
-from arena.models.motion import DebateSide
+from arena.models.motion import DebateSide, KeyPointModel, MotionKeyPointsModel
+from arena.rag.models import Evidence
 from arena.web.models.fact_check import FactCheckModel
 from arena.web.models.page import PageContentType, PageModel
 from arena.web.models.research import ResearchEvidenceModel
 from arena.web.models.search import SearchProviderName, SearchResultModel
 
+MOTION_ID = UUID("88c2a482-6ac8-51cc-b150-34caee401ab6")
 PUBLIC_ADDRESS = "93.184.215.14"
 ARTICLE_SENTENCE = (
     "France gets about seventy percent of its electricity from nuclear reactors, "
@@ -145,4 +147,44 @@ def build_fact_check(
         publisher_name="PolitiFact",
         review_date=date(2024, 1, 9),
         language_code="en",
+    )
+
+
+def build_key_point(
+    key_point_id: str = "kp-1",
+    key_point_text: str = "Nuclear power has a low death rate",
+    debate_side: DebateSide = DebateSide.PRO,
+) -> KeyPointModel:
+    return KeyPointModel(
+        key_point_id=key_point_id,
+        key_point_text=key_point_text,
+        debate_side=debate_side,
+    )
+
+
+def build_motion_key_points(
+    key_points: list[KeyPointModel] | None = None,
+    motion_text: str = "This house would ban nuclear power",
+    motion_id: UUID = MOTION_ID,
+) -> MotionKeyPointsModel:
+    return MotionKeyPointsModel(
+        motion_id=motion_id,
+        motion_text=motion_text,
+        key_points=[build_key_point()] if key_points is None else key_points,
+    )
+
+
+def build_evidence(
+    url: str = "https://news.test/nuclear",
+    text: str = "Nuclear output rose in 2022.",
+) -> Evidence:
+    return Evidence(
+        url=url,
+        text=text,
+        point_id="point-1",
+        document_id="document-1",
+        chunk_index=0,
+        start=0,
+        end=len(text),
+        score=0.9,
     )

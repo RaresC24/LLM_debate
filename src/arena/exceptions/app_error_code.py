@@ -174,6 +174,10 @@ class AppErrorCode(Enum):
         19009,
         "The Google Fact Check Tools API couldn't complete the search.",
     )
+    RESEARCH_COVERAGE_EVIDENCE_NOT_FOUND = (
+        19010,
+        "The evidence store has no evidence for any motion of golden set G5.",
+    )
 
     # 20000 debate
     MOTION_DATASET_INVALID = (

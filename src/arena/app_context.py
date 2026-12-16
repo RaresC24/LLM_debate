@@ -74,6 +74,7 @@ from arena.web.services.crawl_policy import CrawlPolicy
 from arena.web.services.fact_check import FactCheckService
 from arena.web.services.page import PageService
 from arena.web.services.research import ResearchService
+from arena.web.services.research_coverage import ResearchCoverageService
 from arena.web.services.search import SearchService
 
 if TYPE_CHECKING:
@@ -285,6 +286,21 @@ class AppContext:
         :return: A motion service over the local dataset files
         """
         return MotionService(MotionDatasetReader(), JsonLinesFileHelper())
+
+    def build_research_coverage_service(self) -> ResearchCoverageService:
+        """
+        Build the service that measures golden set G5's coverage.
+
+        :return: A coverage service that searches the evidence store with the
+            verifier's retrieval method and asks the research model
+        """
+        return ResearchCoverageService(
+            self._app_settings.llm,
+            self._llm_client,
+            self.rag_retrieval,
+            self.verifier_settings.retrieval_method,
+            JsonLinesFileHelper(),
+        )
 
     @staticmethod
     def _build_search_providers(

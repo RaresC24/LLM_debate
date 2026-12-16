@@ -7,7 +7,8 @@ APP := uv run python -m arena.main
 
 .PHONY: help sync format format-check lint lint-fix typecheck test check \
 	qdrant-up qdrant-down migrate downgrade-one downgrade-all health mcp-server \
-	mcp-server-http telemetry-report debate demo research harvest-fact-checks load-motions
+	mcp-server-http telemetry-report debate demo research harvest-fact-checks load-motions \
+	measure-research-coverage
 
 # $(info) prints through make itself, so help needs no grep or awk; `cd .` is a no-op
 # both cmd and sh run as a builtin, so make has a command and prints nothing more.
@@ -34,6 +35,7 @@ help:
 	$(info make research MOTION="..."  write PRO and CON evidence on a motion to data/research/)
 	$(info make harvest-fact-checks QUERY="..."  merge the Fact Check API's fact checks into data/factchecks.jsonl)
 	$(info make load-motions   write data/motions.jsonl and golden set G5 from the datasets in data/raw/)
+	$(info make measure-research-coverage  measure how many G5 key points the ingested research covers)
 	@cd .
 
 sync:
@@ -106,3 +108,7 @@ harvest-fact-checks:
 # Reads the datasets downloaded to data/raw/; no network.
 load-motions:
 	$(APP) load-motions
+
+# Searches the evidence store and asks the model server: a real run.
+measure-research-coverage:
+	uv run --extra rag python -m arena.main measure-research-coverage

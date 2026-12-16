@@ -4,6 +4,7 @@ from pathlib import Path
 from arena.app_context import AppContext
 from arena.cli.command import Command
 from arena.config.logging import get_logger
+from arena.constants.motion_constants import G5_COVERAGE_FILE
 
 logger = get_logger(__name__)
 
@@ -13,7 +14,6 @@ CLAIM_STANCE_FILES = (
     Path("data/raw/claim_stance/test.csv"),
 )
 MOTION_FILE = Path("data/motions.jsonl")
-G5_COVERAGE_FILE = Path("data/golden/g5_coverage.jsonl")
 
 
 class LoadMotionsCommand(Command):

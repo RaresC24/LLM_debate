@@ -57,6 +57,7 @@ in PowerShell or bash.
 | `make research MOTION="..."` | `uv run python -m arena.main research --motion "..."` | research a motion before a debate: write PRO and CON evidence to `data/research/<motion-slug>.jsonl` |
 | `make load-motions` | `uv run python -m arena.main load-motions` | write the motions to `data/motions.jsonl` and golden set G5 to `data/golden/g5_coverage.jsonl`, from the datasets in `data/raw/` |
 | `make harvest-fact-checks QUERY="..."` | `uv run python -m arena.main harvest-fact-checks --query "..."` | merge the published fact checks the Google Fact Check Tools API finds into `data/factchecks.jsonl` |
+| `make measure-research-coverage` | `uv run --extra rag python -m arena.main measure-research-coverage` | measure how many key points of golden set G5 the ingested research covers, and write each key point's result to `data/research/research_coverage.jsonl` |
 
 `uv run python -m arena.main --help` lists the app's own commands.
 
@@ -106,6 +107,26 @@ checks are merged by review URL and claim, so a harvest only adds or refreshes l
 is committed: it holds short claims and verdicts, not page text. A page that can't be read is
 logged and skipped; a failed API search fails the run and leaves the file as it was.
 
+`measure-research-coverage` is golden set G5's metric: the share of a motion's key points
+that its research evidence covers. It reads what the evidence store holds, so ingest a
+motion's research file first, with the RAG's own command (see `docs/rag.md` for its
+setup):
+
+```powershell
+uv run --extra rag python -m arena.rag ingest jsonl data/research/<motion-slug>.jsonl
+make measure-research-coverage
+```
+
+For each motion of `data/golden/g5_coverage.jsonl`, each key point is searched in the
+motion's evidence the way the verifier searches (`VERIFIER__RETRIEVAL_METHOD`, five
+passages), and the model in `LLM__RESEARCH_MODEL_NAME` answers whether a passage gives a
+fact, figure, study or example a debater could cite for it. A key point with no passage is
+not covered. A motion with no evidence in the store is skipped, and a run where every motion
+is skipped fails with 19010. The log has the coverage of each motion and the totals per
+side; each line of `data/research/research_coverage.jsonl` is one key point: its motion, id,
+text and side, whether it is covered, and the URLs of the passages the model read. The first
+search downloads the RAG's models from Hugging Face; set `HF_HOME` to choose their folder.
+
 An MCP client starts the server with the command
 `uv run --directory <path to this repository> python -m arena.main mcp-server --role verifier`
 (or `debater`, `judge`). Logs go to
@@ -116,26 +137,30 @@ debaters, the verifier and the judge), run `make mcp-server-http` and connect th
 ## Debate tools
 
 The agents reach evidence and the web only through these tools. The evidence search,
-fact-check and ingest tools run on the RAG (`src/arena/rag`); `fetch_page` and `ingest`
-download pages with its fetcher.
+fact-check and ingest tools run on the RAG (`src/arena/rag`), and `ingest` downloads
+pages with its fetcher; `web_search` and `fetch_page` run on web research
+(`src/arena/web`).
 
 | Tool | What it does |
 |---|---|
 | `check_health` | check that the database and Qdrant answer |
 | `retrieve_evidence` | search the evidence corpus, by motion or domain |
 | `factcheck_lookup` | find published fact checks of close claims |
-| `web_search` | search the web (DuckDuckGo) for pages to read |
-| `fetch_page` | read the text of a web page, marked as untrusted |
+| `web_search` | search the web for pages to read |
+| `fetch_page` | read the main text of a web page or PDF, marked as untrusted |
 | `ingest` | download a page into a motion's evidence |
 | `ledger_lookup` | find a claim already checked in this debate |
 | `ledger_add` | record the first verdict on a claim |
 | `ledger_update` | change a recorded claim's verdict or status |
 | `get_ledger` | read every checked claim of a debate, optionally with its history |
 
-`web_search` returns leads (title, address, snippet) from DuckDuckGo, the search
-[duckduckgo-mcp-server](https://github.com/nickclyde/duckduckgo-mcp-server) uses too; the
-verifier reads them with `fetch_page` before it quotes them, since only pages read through
-`fetch_page` can be quoted in a verdict. `extract_claims` comes with the claim extractor
+`web_search` takes a `query` of 1–400 characters and a `limit` of 1–10 results (default 5),
+and returns leads (title, address, snippet), best first, from the providers in
+`WEB__SEARCH_PROVIDER_NAMES`. The verifier reads them with `fetch_page` before it quotes
+them, since only pages read through `fetch_page` can be quoted in a verdict. `fetch_page`
+reads an HTML page or a PDF from a public address that the site's robots.txt allows, and
+returns at most 12,000 characters of its main text, with `is_text_truncated` set when the
+page holds more. Both answer from the web cache first. `extract_claims` comes with the claim extractor
 (P4).
 
 ### Claim ledger
@@ -387,4 +412,5 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 19007 | `SEARCH_PROVIDER_NOT_CONFIGURED` | a search named a provider that needs an API key and has none in `WEB__SEARCH_PROVIDERS__<NAME>__API_KEY` |
 | 19008 | `FACT_CHECK_API_NOT_CONFIGURED` | `harvest-fact-checks --query` ran without `WEB__FACT_CHECK_API_KEY` |
 | 19009 | `FACT_CHECK_API_REQUEST_FAILED` | the Google Fact Check Tools API failed or answered in an unexpected shape (a wrong key, an exhausted quota); the log holds the cause |
+| 19010 | `RESEARCH_COVERAGE_EVIDENCE_NOT_FOUND` | `measure-research-coverage` found no motion of golden set G5 with evidence in the store: ingest a research file first |
 | 20000 | `MOTION_DATASET_INVALID` | a motion dataset file is missing, can't be read, lacks a column `load-motions` reads, or has a row with an empty value or an unknown stance; the details name the file and the line or columns |

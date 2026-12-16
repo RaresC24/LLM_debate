@@ -34,6 +34,7 @@ from arena.web.search_providers.wikipedia_search_provider import (
 from arena.web.services.fact_check import FactCheckService
 from arena.web.services.page import PageService
 from arena.web.services.research import ResearchService
+from arena.web.services.research_coverage import ResearchCoverageService
 from arena.web.services.search import SearchService
 
 APP_CONTEXT_MODULE = "arena.app_context"
@@ -184,6 +185,16 @@ class TestAppContext:
     ) -> None:
         async with AppContext.open(AppSettings()) as app_context:
             assert isinstance(app_context.build_research_service(), ResearchService)
+
+    @pytest.mark.asyncio
+    async def test_build_research_coverage_service_returns_a_research_coverage_service(
+        self, class_mocks: dict[str, MagicMock]
+    ) -> None:
+        async with AppContext.open(AppSettings()) as app_context:
+            assert isinstance(
+                app_context.build_research_coverage_service(),
+                ResearchCoverageService,
+            )
 
     @pytest.mark.asyncio
     async def test_build_motion_service_returns_a_motion_service(
