@@ -5,9 +5,10 @@ from pydantic import ValidationError
 
 from arena.verifier import ClaimAgent
 from arena.verifier.agent import BUDGET_USED_UP, MAX_REJECTIONS, AgentStep
-from arena.verifier.fakes import FACTCHECKS, fake_toolbox
+from arena.verifier.fakes import FACTCHECKS, SearchArgs, fake_toolbox
 from arena.verifier.llm import FaultyBackend, MockBackend
 from arena.verifier.models import Claim, ClaimKind, FactCheck, VerdictLabel
+from arena.verifier.tools import Tool
 
 SHUTDOWN = "Germany shut down its last three nuclear reactors on 15 April 2023."
 SHUTDOWN_URL = "https://example.org/evidence/germany-nuclear-exit"
@@ -582,3 +583,22 @@ async def test_a_rating_we_cant_map_is_not_reused():
     )
     run = await ag.check(claim(CHECKED_CLAIM))
     assert run.route == "search"
+
+
+@pytest.mark.asyncio
+async def test_when_local_search_fails_the_web_is_allowed():
+    def broken(query: str, k: int):
+        raise ConnectionError("the evidence collection is down")
+
+    tools = fake_toolbox()
+    tools.tools["retrieve_evidence"] = Tool(
+        "retrieve_evidence", "Search the local evidence.", SearchArgs, broken
+    )
+    answers = [
+        tool("retrieve_evidence", query="Germany power emissions 2023"),
+        tool("web_search", query="Germany power emissions 2023"),
+        verdict("unverifiable", []),
+    ]
+    run = await ClaimAgent(MockBackend(answers), tools, samples=1).check(claim())
+    web = [c for c in run.calls if c.tool == "web_search"]
+    assert web and web[0].ok  # not refused as "search the local evidence first"

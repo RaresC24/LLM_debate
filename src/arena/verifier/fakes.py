@@ -208,9 +208,8 @@ def fake_toolbox(
         return by_url[url]
 
     def ingest(url: str) -> str:
-        if (
-            ingest_token is None
-        ):  # the fake server's write lock (P3: an HMAC token per write)
+        # the fake server's write lock (P3: an HMAC token per write)
+        if ingest_token is None:
             raise PermissionError("no write token")
         page = fetch_page(url)
         sentences = re.split(r"(?<=[.!?])\s+", page.text)

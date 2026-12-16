@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import logging
 import time
 from collections.abc import Callable
@@ -97,9 +98,11 @@ class ToolBox:
             lines.append(f"- {tool.name}({args}): {tool.description}")
         return "\n".join(lines)
 
-    def call(self, name: str, args: dict[str, Any], budget: ToolBudget) -> ToolResult:
+    async def call(
+        self, name: str, args: dict[str, Any], budget: ToolBudget
+    ) -> ToolResult:
         """Check the call, run the tool, and record the call in `budget`. Never
-        raises."""
+        raises. A tool may be async, like the MCP server's: its result is awaited."""
         if budget.left == 0:
             return ToolResult(
                 False,
@@ -123,6 +126,8 @@ class ToolBox:
         if tool is not None and checked is not None and error is None:
             try:
                 output = tool.run(**checked.model_dump())
+                if inspect.isawaitable(output):
+                    output = await output
             except Exception as e:
                 log.warning("tool %s failed: %s", name, e)
                 error = f"{name} failed: {e}"

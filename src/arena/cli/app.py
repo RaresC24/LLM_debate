@@ -8,6 +8,7 @@ from arena.cli.command import Command
 from arena.cli.health import HealthCommand
 from arena.cli.mcp_server import McpServerCommand
 from arena.cli.rag import RagCommand
+from arena.cli.verifier import VerifierCommand
 from arena.config.logging import get_logger, setup_logging
 from arena.config.settings import AppSettings, get_settings
 from arena.exceptions.app_error_code import AppErrorCode
@@ -88,7 +89,7 @@ class CommandLineApp:
     @staticmethod
     def _list_commands() -> list[Command]:
         """List every command of the app; a feature adds its commands here."""
-        return [HealthCommand(), McpServerCommand(), RagCommand()]
+        return [HealthCommand(), McpServerCommand(), RagCommand(), VerifierCommand()]
 
     @staticmethod
     def _build_argument_parser(commands: Sequence[Command]) -> ArgumentParser:

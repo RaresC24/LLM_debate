@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from string import Template
@@ -29,6 +30,17 @@ from arena.verifier.voting import SAMPLES, SelfConsistency
 log = logging.getLogger(__name__)
 
 PROMPT_PATH = Path(__file__).parent / "prompts" / "agent_v2.md"
+# the prompt's last search steps, by whether the tools reach the web (P3's tools, or
+# the fakes); with web tools the prompt reads as it always has
+WEB_STEPS = (
+    "3. If the local collection still has nothing that settles the claim, use "
+    "web_search. Its\n   results are leads, not evidence.\n"
+    "4. fetch_page the most promising result and read it."
+)
+NO_WEB_STEPS = (
+    "3. If the local collection still has nothing that settles the claim, give your "
+    "verdict:\n   there is no web search here."
+)
 BUDGET_USED_UP = (
     "The tool budget is used up. Give your verdict now, using only the results above."
 )
@@ -40,6 +52,7 @@ REUSE_AT = (
 )
 LOOKUP_TOOLS = ("ledger_lookup", "factcheck_lookup")
 WRITE_TOOLS = ("ingest",)  # run by the code after a verdict, never offered to the model
+MAX_TOOL_FAILURES = 2  # a tool that errors twice for one claim is probably down
 DEFAULT_PER_TOOL = {"web_search": 3}  # web searches are the slow, rate-limited calls
 SEARCH_TOOLS = ("retrieve_evidence", "web_search")
 RATINGS = {  # a fact-checker's rating -> our label; any other rating is not reused
@@ -168,6 +181,7 @@ class ClaimAgent:
         self.system_prompt = Template(template).safe_substitute(
             tools=tools.describe(exclude=LOOKUP_TOOLS + WRITE_TOOLS),
             max_calls=max_calls,
+            web_steps=WEB_STEPS if "web_search" in tools.tools else NO_WEB_STEPS,
         )
         self.graph = self._build_graph()
 
@@ -191,13 +205,13 @@ class ClaimAgent:
                 route="prediction",
             )
         if defence is not None:
-            return self._check_source(
+            return await self._check_source(
                 claim, await self._search(claim, self.max_calls, defence)
             )
         lookups = ToolBudget(
             max_calls=len(LOOKUP_TOOLS)
         )  # cheap reads, outside the 8 calls
-        reused = self._reuse(claim, lookups)
+        reused = await self._reuse(claim, lookups)
         if reused is not None:
             return reused
         parts = await self.splitter.split(claim) if self.splitter else [claim.text]
@@ -206,7 +220,7 @@ class ClaimAgent:
         else:
             run = await self._search(claim, self.max_calls)
         run.calls = lookups.calls + run.calls
-        return self._check_source(claim, run)
+        return await self._check_source(claim, run)
 
     async def _check_parts(self, claim: Claim, parts: list[str]) -> AgentRun:
         """R4: each part is checked like a claim of its own (ledger, fact-checks,
@@ -223,7 +237,7 @@ class ClaimAgent:
                 }
             )
             lookups = ToolBudget(max_calls=len(LOOKUP_TOOLS))
-            run = self._reuse(part, lookups)
+            run = await self._reuse(part, lookups)
             if run is None:
                 run = await self._search(part, per_part)
                 run.calls = lookups.calls + run.calls
@@ -266,7 +280,7 @@ class ClaimAgent:
             voted = await self.voter.vote(claim, end["evidence"], first)
             if voted is not None:
                 verdict, votes = voted
-        writes = self._ingest_cited(verdict, end["fetched"])
+        writes = await self._ingest_cited(verdict, end["fetched"])
         return AgentRun(
             verdict,
             budget.calls + writes,
@@ -275,7 +289,7 @@ class ClaimAgent:
             votes=votes,
         )
 
-    def _check_source(self, claim: Claim, run: AgentRun) -> AgentRun:
+    async def _check_source(self, claim: Claim, run: AgentRun) -> AgentRun:
         """The fabricated-source rule (team plan): a claim that names a specific
         source, and ends unverifiable with no trace of that source even on the
         web, is refuted_major. An invented study would otherwise cost nothing. The
@@ -291,7 +305,7 @@ class ClaimAgent:
         if any(mentions(f"{e.title or ''} {e.quote}", names) for e in run.evidence):
             return run  # the source turned up in what was found
         search = ToolBudget(max_calls=1)
-        result = self.tools.call(
+        result = await self.tools.call(
             "web_search",
             {"query": f"{claim.named_source} {claim.text}", "k": 5},
             search,
@@ -314,7 +328,9 @@ class ClaimAgent:
         )
         return run
 
-    def _ingest_cited(self, verdict: Verdict, fetched: list[str]) -> list[ToolCall]:
+    async def _ingest_cited(
+        self, verdict: Verdict, fetched: list[str]
+    ) -> list[ToolCall]:
         """The ingest decision, as a rule: a web page the verdict cites was useful,
         and its quotes were checked, so it goes into the local collection (only
         with a write token, which the fake toolbox simulates). Pages read but not
@@ -324,15 +340,15 @@ class ClaimAgent:
         pages = [u for u in verdict.urls if u in fetched and u not in self.ingested]
         writes = ToolBudget(max_calls=len(pages))
         for url in pages:
-            if self.tools.call("ingest", {"url": url}, writes).ok:
+            if (await self.tools.call("ingest", {"url": url}, writes)).ok:
                 self.ingested.add(url)
         return writes.calls
 
-    def _reuse(self, claim: Claim, lookups: ToolBudget) -> AgentRun | None:
+    async def _reuse(self, claim: Claim, lookups: ToolBudget) -> AgentRun | None:
         """The plan's step [2]: a close enough match in the ledger or a professional
         fact-check gives the verdict, with no model call and no search."""
         if self.use_ledger and "ledger_lookup" in self.tools.tools:
-            for entry in self._lookup("ledger_lookup", claim, lookups):
+            for entry in await self._lookup("ledger_lookup", claim, lookups):
                 if (entry.score or 0) >= self.reuse_at:
                     old = entry.verdict
                     verdict = Verdict(
@@ -346,7 +362,7 @@ class ClaimAgent:
                     )
                     return AgentRun(verdict, list(lookups.calls), route="ledger")
         if self.use_factchecks and "factcheck_lookup" in self.tools.tools:
-            for check in self._lookup("factcheck_lookup", claim, lookups):
+            for check in await self._lookup("factcheck_lookup", claim, lookups):
                 label = RATINGS.get(check.rating.strip().lower())
                 if label is not None and (check.score or 0) >= self.reuse_at:
                     verdict = Verdict(
@@ -362,8 +378,8 @@ class ClaimAgent:
                     return AgentRun(verdict, list(lookups.calls), route="factcheck")
         return None
 
-    def _lookup(self, tool: str, claim: Claim, lookups: ToolBudget) -> list:
-        return self.tools.call(tool, {"claim": claim.text}, lookups).data or []
+    async def _lookup(self, tool: str, claim: Claim, lookups: ToolBudget) -> list:
+        return (await self.tools.call(tool, {"claim": claim.text}, lookups)).data or []
 
     def _build_graph(self):
         graph = StateGraph(AgentState)
@@ -425,7 +441,7 @@ class ClaimAgent:
             return "finish"
         return "act"
 
-    def _act(self, state: AgentState) -> dict:
+    async def _act(self, state: AgentState) -> dict:
         """Run the tool the model asked for, if the routing rules allow it (ToolBox
         checks the rest), and show the model the result."""
         step, budget = state["step"], state["budget"]
@@ -438,7 +454,7 @@ class ClaimAgent:
             )
             note = self._user(f"Refused: {problem}\n\nTool calls left: {budget.left}.")
             return {"messages": state["messages"] + [note]}
-        result = self.tools.call(step.tool, step.args, budget)
+        result = await self.tools.call(step.tool, step.args, budget)
         note = self._user(
             f"Result of {step.tool}:\n{result.text}\n\nTool calls left: {budget.left}."
         )
@@ -461,6 +477,17 @@ class ClaimAgent:
         None."""
         tool, args, calls = step.tool, step.args, state["budget"].calls
         done = {c.tool for c in calls if c.ok}
+        # errors from the tool itself (its server is down, say), not refusals
+        failed = Counter(
+            c.tool
+            for c in calls
+            if not c.ok and (c.error or "").startswith(f"{c.tool} failed")
+        )
+        if tool is not None and failed[tool] >= MAX_TOOL_FAILURES:
+            return (
+                f"{tool} has failed {failed[tool]} times for this claim, so it is "
+                "probably down: give your verdict with the evidence you have."
+            )
         if tool in LOOKUP_TOOLS:
             return (
                 "the ledger and the fact-checks were already looked up before you "
@@ -475,6 +502,7 @@ class ClaimAgent:
             tool == "web_search"
             and "retrieve_evidence" in self.tools.tools
             and "retrieve_evidence" not in done
+            and not failed["retrieve_evidence"]  # tried, but the collection is down
         ):
             return "search the local evidence (retrieve_evidence) before the web."
         if tool == "fetch_page" and args.get("url") not in state["leads"]:

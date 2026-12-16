@@ -26,7 +26,7 @@ class VerdictAnswer(BaseModel):
     rationale: str = Field(min_length=1)
 
 
-def fixed_evidence(
+async def fixed_evidence(
     tools: ToolBox,
     claim: Claim,
     k: int,
@@ -38,13 +38,17 @@ def fixed_evidence(
     """The baselines' fixed searches: the local evidence with the claim's own words;
     only if that found nothing, the web the same way, and then the page of its
     first result."""
-    evidence = tools.call(local_tool, {"query": claim.text, "k": k}, budget).evidence
+    evidence = (
+        await tools.call(local_tool, {"query": claim.text, "k": k}, budget)
+    ).evidence
     if evidence:
         return evidence
-    leads = tools.call(web_tool, {"query": claim.text, "k": k}, budget).data or []
+    leads = (
+        await tools.call(web_tool, {"query": claim.text, "k": k}, budget)
+    ).data or []
     if not leads:
         return []
-    return tools.call(page_tool, {"url": leads[0].url}, budget).evidence
+    return (await tools.call(page_tool, {"url": leads[0].url}, budget)).evidence
 
 
 class FixedPipeline:
@@ -81,7 +85,7 @@ class FixedPipeline:
                 )
             )
         budget = ToolBudget(max_calls=3)
-        evidence = fixed_evidence(
+        evidence = await fixed_evidence(
             self.tools,
             claim,
             self.k,

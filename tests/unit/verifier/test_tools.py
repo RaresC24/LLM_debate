@@ -43,16 +43,18 @@ def recording_box():
     return box, ran
 
 
-def test_a_valid_call_runs_and_is_recorded():
+@pytest.mark.asyncio
+async def test_a_valid_call_runs_and_is_recorded():
     box, ran = recording_box()
     budget = ToolBudget()
-    result = box.call("echo", {"text": "hi"}, budget)
+    result = await box.call("echo", {"text": "hi"}, budget)
     assert result.ok and result.text == "hi" and ran == ["hi"]
     assert [(c.tool, c.args, c.ok) for c in budget.calls] == [
         ("echo", {"text": "hi"}, True)
     ]
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "args, problem",
     [
@@ -61,30 +63,32 @@ def test_a_valid_call_runs_and_is_recorded():
         ({"text": 42}, "text: Input should be a valid string"),
     ],
 )
-def test_invalid_arguments_never_reach_the_tool(args, problem):
+async def test_invalid_arguments_never_reach_the_tool(args, problem):
     box, ran = recording_box()
     budget = ToolBudget()
-    result = box.call("echo", args, budget)
+    result = await box.call("echo", args, budget)
     assert not result.ok and problem in result.text
     assert ran == []  # the tool never ran
     assert budget.used == 1  # but the attempt counts
 
 
-def test_an_unknown_tool_is_an_error_that_counts():
+@pytest.mark.asyncio
+async def test_an_unknown_tool_is_an_error_that_counts():
     box, _ = recording_box()
     budget = ToolBudget()
-    result = box.call("delete_everything", {}, budget)
+    result = await box.call("delete_everything", {}, budget)
     assert not result.ok and "unknown tool 'delete_everything'" in result.text
     assert "echo" in result.text and budget.used == 1
 
 
-def test_a_tool_that_crashes_does_not_crash_the_agent():
+@pytest.mark.asyncio
+async def test_a_tool_that_crashes_does_not_crash_the_agent():
     def broken(text):
         raise RuntimeError("server down")
 
     box = ToolBox([Tool("echo", "Repeat the text.", EchoArgs, broken)])
     budget = ToolBudget()
-    result = box.call("echo", {"text": "hi"}, budget)
+    result = await box.call("echo", {"text": "hi"}, budget)
     assert not result.ok and "echo failed: server down" in result.text
     assert budget.calls[0].ok is False
 
@@ -99,24 +103,26 @@ def test_the_default_budget_is_8_calls_per_claim():
     assert ToolBudget().max_calls == MAX_TOOL_CALLS == 8
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize("max_calls", [4, 8, 12])  # the budgets experiment E5 compares
-def test_no_call_runs_once_the_budget_is_used_up(max_calls):
+async def test_no_call_runs_once_the_budget_is_used_up(max_calls):
     box, ran = recording_box()
     budget = ToolBudget(max_calls=max_calls)
     for i in range(max_calls):
-        assert box.call("echo", {"text": str(i)}, budget).ok
+        assert (await box.call("echo", {"text": str(i)}, budget)).ok
     assert budget.left == 0
-    result = box.call("echo", {"text": "one more"}, budget)
+    result = await box.call("echo", {"text": "one more"}, budget)
     assert not result.ok and "budget is used up" in result.text
     assert (
         len(ran) == max_calls and budget.used == max_calls
     )  # refused, not run, not counted
 
 
-def test_a_per_tool_limit_refuses_but_still_counts():
+@pytest.mark.asyncio
+async def test_a_per_tool_limit_refuses_but_still_counts():
     box, ran = recording_box()
     budget = ToolBudget(max_calls=8, per_tool={"echo": 2})
-    results = [box.call("echo", {"text": str(i)}, budget) for i in range(3)]
+    results = [await box.call("echo", {"text": str(i)}, budget) for i in range(3)]
     assert [r.ok for r in results] == [True, True, False]
     assert "limit of 2 calls" in results[2].text
     assert ran == ["0", "1"] and budget.used == 3 and budget.left == 5
@@ -177,20 +183,21 @@ def test_fake_search_without_a_match_returns_nothing():
     assert search(LOCAL, "price of bananas in Peru", k=3) == []
 
 
-def test_fake_toolbox_local_and_web():
+@pytest.mark.asyncio
+async def test_fake_toolbox_local_and_web():
     box, budget = fake_toolbox(), ToolBudget()
-    local = box.call(
+    local = await box.call(
         "retrieve_evidence", {"query": "Germany nuclear reactors shut down"}, budget
     )
-    web = box.call(
+    web = await box.call(
         "web_search", {"query": "Germany emissions 2023 coal", "k": 1}, budget
     )
     assert local.ok and local.evidence[0].source == "local"
     assert web.ok and web.evidence == []  # search results are only leads
     assert [r.url for r in web.data] == [EMISSIONS_URL]
     assert (
-        box.call("retrieve_evidence", {"query": "hi"}, budget).ok is False
-    )  # query too short
+        await box.call("retrieve_evidence", {"query": "hi"}, budget)
+    ).ok is False  # query too short
     assert budget.used == 3
 
 
@@ -238,15 +245,19 @@ def test_a_long_page_is_cut_and_says_so():
     assert result.text.endswith("(the page continues: 10 more sentences)")
 
 
-def test_fetching_an_unknown_page_is_an_error():
-    result = fake_toolbox().call(
+@pytest.mark.asyncio
+async def test_fetching_an_unknown_page_is_an_error():
+    result = await fake_toolbox().call(
         "fetch_page", {"url": "https://made-up.org/x"}, ToolBudget()
     )
     assert not result.ok and "no page at https://made-up.org/x" in result.text
 
 
-def test_fetch_page_needs_a_web_address():
-    result = fake_toolbox().call("fetch_page", {"url": "example.org/x"}, ToolBudget())
+@pytest.mark.asyncio
+async def test_fetch_page_needs_a_web_address():
+    result = await fake_toolbox().call(
+        "fetch_page", {"url": "example.org/x"}, ToolBudget()
+    )
     assert not result.ok and "url" in result.text
 
 
@@ -258,25 +269,27 @@ def test_ingest_is_only_offered_with_a_write_token():
     assert "ingest" in fake_toolbox(ingest_token="token").tools
 
 
-def test_an_ingested_page_is_found_locally_afterwards():
+@pytest.mark.asyncio
+async def test_an_ingested_page_is_found_locally_afterwards():
     box, budget = fake_toolbox(ingest_token="token"), ToolBudget(max_calls=10)
     query = {"query": "Germany power emissions 2023 coal"}
-    before = box.call("retrieve_evidence", query, budget)
+    before = await box.call("retrieve_evidence", query, budget)
     assert EMISSIONS_URL not in {e.url for e in before.evidence}
-    assert box.call("ingest", {"url": EMISSIONS_URL}, budget).text.startswith(
+    assert (await box.call("ingest", {"url": EMISSIONS_URL}, budget)).text.startswith(
         "Ingested 3 passages"
     )
-    after = box.call("retrieve_evidence", query, budget)
+    after = await box.call("retrieve_evidence", query, budget)
     assert (
         after.evidence[0].url == EMISSIONS_URL and after.evidence[0].source == "local"
     )
 
 
-def test_ingesting_into_one_toolbox_leaves_the_others_alone():
+@pytest.mark.asyncio
+async def test_ingesting_into_one_toolbox_leaves_the_others_alone():
     box = fake_toolbox(ingest_token="token")
-    box.call("ingest", {"url": EMISSIONS_URL}, ToolBudget())
+    await box.call("ingest", {"url": EMISSIONS_URL}, ToolBudget())
     assert EMISSIONS_URL not in {e.url for e in LOCAL}
-    fresh = fake_toolbox().call(
+    fresh = await fake_toolbox().call(
         "retrieve_evidence", {"query": "Germany power emissions coal"}, ToolBudget()
     )
     assert EMISSIONS_URL not in {e.url for e in fresh.evidence}
@@ -285,8 +298,9 @@ def test_ingesting_into_one_toolbox_leaves_the_others_alone():
 # ---- the ledger and the fact-check archive ----
 
 
-def test_ledger_lookup_finds_the_same_claim_reworded():
-    result = fake_toolbox().call(
+@pytest.mark.asyncio
+async def test_ledger_lookup_finds_the_same_claim_reworded():
+    result = await fake_toolbox().call(
         "ledger_lookup",
         {"claim": "France gets 70% of its electricity from nuclear."},
         ToolBudget(),
@@ -294,14 +308,15 @@ def test_ledger_lookup_finds_the_same_claim_reworded():
     assert [(e.claim_id, e.score) for e in result.data] == [("d0-t2-c1", 0.83)]
 
 
-def test_a_different_number_is_a_different_claim():
+@pytest.mark.asyncio
+async def test_a_different_number_is_a_different_claim():
     assert (
         similarity(
             "France gets 75% of its electricity from nuclear.", LEDGER[0].claim_text
         )
         == 0.0
     )
-    result = fake_toolbox().call(
+    result = await fake_toolbox().call(
         "ledger_lookup",
         {"claim": "France gets 75% of its electricity from nuclear."},
         ToolBudget(),
@@ -309,8 +324,9 @@ def test_a_different_number_is_a_different_claim():
     assert result.data == [] and result.text == "No results."
 
 
-def test_factcheck_lookup_finds_a_matching_fact_check():
-    result = fake_toolbox().call(
+@pytest.mark.asyncio
+async def test_factcheck_lookup_finds_a_matching_fact_check():
+    result = await fake_toolbox().call(
         "factcheck_lookup",
         {"claim": "Germany's emissions rose after it shut its nuclear plants."},
         ToolBudget(),

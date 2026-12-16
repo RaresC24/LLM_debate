@@ -61,14 +61,17 @@ def test_expected_labels_follow_the_type():
     assert all(c.expected.value == expected[c.type] for d in DEBATES for c in d.claims)
 
 
-def test_every_claim_but_an_invented_source_has_evidence_that_can_be_found():
+@pytest.mark.asyncio
+async def test_every_claim_but_an_invented_source_has_evidence_that_can_be_found():
     box = g3_toolbox(EVIDENCE)
     for c in (c for d in DEBATES for c in d.claims):
         if c.type == "invented_source":
             assert c.evidence == []
             continue
-        found = box.call(
-            "retrieve_evidence", {"query": c.claim, "k": 3}, ToolBudget()
+        found = (
+            await box.call(
+                "retrieve_evidence", {"query": c.claim, "k": 3}, ToolBudget()
+            )
         ).evidence
         assert {EVIDENCE[e].url for e in c.evidence} & {e.url for e in found}, c.id
 
@@ -82,14 +85,15 @@ def test_no_invented_source_appears_anywhere_in_the_evidence():
         ), c.id
 
 
-def test_the_g3_toolbox_has_no_web_ledger_or_fact_checks():
+@pytest.mark.asyncio
+async def test_the_g3_toolbox_has_no_web_ledger_or_fact_checks():
     box = g3_toolbox(EVIDENCE)
     for tool, args in [
         ("web_search", {"query": "Germany power emissions 2023"}),
         ("ledger_lookup", {"claim": "France gets 90% of its electricity."}),
         ("factcheck_lookup", {"claim": "Germany's emissions rose in 2023."}),
     ]:
-        assert box.call(tool, args, ToolBudget()).data == []
+        assert (await box.call(tool, args, ToolBudget())).data == []
 
 
 # ---- matching and scoring ----

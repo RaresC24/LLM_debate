@@ -23,9 +23,7 @@ How to search, cheapest source first:
 1. retrieve_evidence searches the local collection. Use a short, specific query.
 2. If the results don't answer the claim, rewrite the query: other words, the names, the
    numbers, the place, the year. Never repeat a query.
-3. If the local collection still has nothing that settles the claim, use web_search. Its
-   results are leads, not evidence.
-4. fetch_page the most promising result and read it.
+$web_steps
 Stop as soon as the evidence settles the claim. You have at most $max_calls tool calls.
 
 Rules:

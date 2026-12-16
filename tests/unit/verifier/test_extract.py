@@ -171,19 +171,6 @@ async def test_invented_claims_are_dropped():
     ]
 
 
-def test_cli_with_the_baseline(capsys):
-    from arena.verifier.__main__ import main
-
-    text = "France gets 70% of its electricity from nuclear. We should copy them."
-    main(["extract", "--baseline", text])
-    lines = capsys.readouterr().out.splitlines()
-    assert (
-        json.loads(lines[0])["text"]
-        == "France gets 70% of its electricity from nuclear."
-    )
-    assert lines[-1].startswith("-- 1 claims in")
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize("think", [False, True])
 async def test_the_thinking_toggle_reaches_the_backend(think):

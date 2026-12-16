@@ -113,7 +113,7 @@ class NLIBaseline:
                 )
             )
         budget = ToolBudget(max_calls=3)
-        evidence = fixed_evidence(
+        evidence = await fixed_evidence(
             self.tools,
             claim,
             self.k,
