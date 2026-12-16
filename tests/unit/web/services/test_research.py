@@ -29,6 +29,7 @@ from arena.web.services.search import SearchService
 from tests.unit.web.web_builders import build_page, build_search_result
 
 SLEEP_PATH = "arena.helper.http_client.asyncio.sleep"
+LOGGER_PATH = "arena.web.services.research.logger"
 MOTION = MotionModel.build_from_motion_text("This house would ban nuclear power")
 RESEARCH_MODEL_NAME = "research-model"
 PRO_QUERY = "nuclear power deaths per terawatt hour"
@@ -206,7 +207,7 @@ class TestResearchService:
         assert user_message["content"] == f"<motion>{MOTION.motion_text}</motion>"
 
     @pytest.mark.asyncio
-    async def test_collect_research_evidence_skips_and_counts_what_fails(
+    async def test_collect_research_evidence_skips_counts_and_logs_what_fails(
         self,
         search_service_mock: AsyncMock,
         page_service_mock: AsyncMock,
@@ -238,14 +239,19 @@ class TestResearchService:
             json_lines_file_helper_mock,
         )
 
-        research_summary = await research_service.collect_research_evidence(
-            MOTION, research_file=Path("out/research.jsonl")
-        )
+        with patch(LOGGER_PATH) as logger_mock:
+            research_summary = await research_service.collect_research_evidence(
+                MOTION, research_file=Path("out/research.jsonl")
+            )
 
         assert research_summary.failed_search_count == 1
         assert research_summary.failed_page_count == 1
         assert research_summary.evidence_count == 1
         assert research_summary.research_file == Path("out/research.jsonl")
+        skip_lines = [call.args[1:] for call in logger_mock.warning.call_args_list]
+        assert (CON_QUERY, "SEARCH_PROVIDER_REQUEST_FAILED") in skip_lines
+        assert ("https://blocked.test/page", "PAGE_BLOCKED_BY_ROBOTS") in skip_lines
+        logger_mock.exception.assert_not_called()
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(

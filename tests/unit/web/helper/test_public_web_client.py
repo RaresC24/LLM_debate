@@ -16,6 +16,7 @@ from tests.unit.web.web_builders import PUBLIC_ADDRESS, build_address_infos
 
 GETADDRINFO_PATH = "arena.web.helper.public_web_client.socket.getaddrinfo"
 SLEEP_PATH = "arena.helper.http_client.asyncio.sleep"
+LOGGER_PATH = "arena.web.helper.public_web_client.logger"
 SOURCE_URL = "https://news.test/article"
 
 
@@ -178,6 +179,21 @@ class TestPublicWebClient:
             ).fetch_response(SOURCE_URL)
 
         assert error.value.error_code is AppErrorCode.EXTERNAL_SERVICE_UNREACHABLE
+
+    @pytest.mark.asyncio
+    async def test_fetch_response_logs_an_unresolved_host_in_one_line(
+        self, getaddrinfo_mock: MagicMock
+    ) -> None:
+        getaddrinfo_mock.side_effect = socket.gaierror("Name or service not known")
+
+        with patch(LOGGER_PATH) as logger_mock, pytest.raises(AppException):
+            await build_public_web_client(
+                lambda request: httpx.Response(200)
+            ).fetch_response(SOURCE_URL)
+
+        (failure_line,) = logger_mock.error.call_args_list
+        assert isinstance(failure_line.args[2], socket.gaierror)
+        logger_mock.exception.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_fetch_response_stops_when_the_hop_check_refuses(self) -> None:

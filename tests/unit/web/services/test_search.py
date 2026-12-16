@@ -14,6 +14,7 @@ from tests.unit.database.fake_database import build_database_mock
 from tests.unit.web.web_builders import build_search_result
 
 WEB_SEARCH_REPOSITORY_PATH = "arena.web.services.search.WebSearchRepository"
+LOGGER_PATH = "arena.web.services.search.logger"
 FIND_CACHED_SEARCH = "find_by_provider_name_and_query_and_result_count"
 QUERY = "nuclear energy emissions"
 BOTH_PROVIDERS = [SearchProviderName.DUCKDUCKGO, SearchProviderName.WIKIPEDIA]
@@ -182,7 +183,7 @@ class TestSearchService:
         wikipedia_provider_mock.find_search_results.assert_awaited_once()
 
     @pytest.mark.asyncio
-    async def test_find_search_results_skips_a_failing_provider_when_another_answers(
+    async def test_find_search_results_skips_and_logs_a_failing_provider(
         self,
         duckduckgo_provider_mock: AsyncMock,
         wikipedia_provider_mock: AsyncMock,
@@ -198,15 +199,19 @@ class TestSearchService:
             duckduckgo_provider_mock, wikipedia_provider_mock
         )
 
-        search_results = await search_service.find_search_results(
-            QUERY, 5, BOTH_PROVIDERS
-        )
+        with patch(LOGGER_PATH) as logger_mock:
+            search_results = await search_service.find_search_results(
+                QUERY, 5, BOTH_PROVIDERS
+            )
 
         assert [result.source_url for result in search_results] == [
             "https://wiki.test/1"
         ]
         (saved_search,) = web_search_repository_mock.save.await_args.args
         assert saved_search.provider_name == "wikipedia"
+        skip_lines = [call.args[1:] for call in logger_mock.warning.call_args_list]
+        assert ("duckduckgo", "SEARCH_PROVIDER_REQUEST_FAILED") in skip_lines
+        logger_mock.exception.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_find_search_results_raises_other_errors_at_once(

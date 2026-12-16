@@ -154,7 +154,8 @@ class PublicWebClient:
                 hop_url.host, port, type=socket.SOCK_STREAM
             )
         except (OSError, UnicodeError) as error:
-            logger.exception("Resolving the host of {} failed", hop_url)
+            # The resolver's traceback adds nothing to the error's type and text.
+            logger.error("Resolving the host of {} failed: {!r}", hop_url, error)
             raise AppException(
                 AppErrorCode.EXTERNAL_SERVICE_UNREACHABLE,
                 details=[{"url": str(hop_url)}],

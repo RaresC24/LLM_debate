@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 from pathlib import Path
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -14,6 +14,7 @@ from arena.web.services.fact_check import FactCheckService
 from arena.web.services.page import PageService
 from tests.unit.web.web_builders import build_fact_check
 
+LOGGER_PATH = "arena.web.services.fact_check.logger"
 SOURCE_URL = "https://fullfact.org/energy/nuclear-deaths/"
 BROKEN_URL = "https://broken.test/fact-check"
 PAGE_HTML = "<html>ClaimReview markup</html>"
@@ -155,7 +156,7 @@ class TestFactCheckService:
         assert harvest_summary.fact_check_count == 1
 
     @pytest.mark.asyncio
-    async def test_harvest_fact_checks_skips_and_counts_pages_that_fail(
+    async def test_harvest_fact_checks_skips_counts_and_logs_pages_that_fail(
         self,
         fact_check_file: Path,
         page_service_mock: AsyncMock,
@@ -174,15 +175,19 @@ class TestFactCheckService:
             json_lines_file_helper_mock,
         )
 
-        harvest_summary = await fact_check_service.harvest_fact_checks(
-            [], [BROKEN_URL, SOURCE_URL], fact_check_file
-        )
+        with patch(LOGGER_PATH) as logger_mock:
+            harvest_summary = await fact_check_service.harvest_fact_checks(
+                [], [BROKEN_URL, SOURCE_URL], fact_check_file
+            )
 
         claim_review_parser_mock.find_fact_checks.assert_awaited_once_with(
             SOURCE_URL, PAGE_HTML
         )
         assert harvest_summary.failed_page_count == 1
         assert harvest_summary.found_count == 1
+        skip_lines = [call.args[1:] for call in logger_mock.warning.call_args_list]
+        assert (BROKEN_URL, "PAGE_BLOCKED_BY_ROBOTS") in skip_lines
+        logger_mock.exception.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_harvest_fact_checks_raises_when_queries_have_no_api_key(

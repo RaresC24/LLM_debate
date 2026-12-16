@@ -69,16 +69,25 @@ class WikipediaSearchProvider(SearchProvider):
             search_response = WikipediaSearchResponseModel.model_validate(
                 http_response.json_body
             )
-        except (AppException, ValidationError) as error:
-            logger.exception("Searching Wikipedia failed")
-            raise AppException(
-                AppErrorCode.SEARCH_PROVIDER_REQUEST_FAILED,
-                details=[{"provider_name": SearchProviderName.WIKIPEDIA.value}],
-            ) from error
+        except AppException as error:
+            # The cause was logged where it was raised.
+            logger.error("Searching Wikipedia failed with {}", error.error_code.name)
+            raise self._build_request_failed_exception() from error
+        except ValidationError as error:
+            logger.exception("Reading the Wikipedia answer failed")
+            raise self._build_request_failed_exception() from error
         return [
             self._build_search_result(search_hit, rank)
             for rank, search_hit in enumerate(search_response.query.search, start=1)
         ]
+
+    @staticmethod
+    def _build_request_failed_exception() -> AppException:
+        """Return the error of a search Wikipedia didn't answer as expected."""
+        return AppException(
+            AppErrorCode.SEARCH_PROVIDER_REQUEST_FAILED,
+            details=[{"provider_name": SearchProviderName.WIKIPEDIA.value}],
+        )
 
     @staticmethod
     def _build_search_result(

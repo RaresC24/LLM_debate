@@ -221,8 +221,13 @@ class ResearchService:
             return await self._search_service.find_search_results(
                 query, RESEARCH_RESULTS_PER_QUERY, search_provider_names
             )
-        except AppException:
-            logger.exception("Skipped the search {!r}: it failed", query)
+        except AppException as error:
+            # The cause was logged where it was raised.
+            logger.warning(
+                "Skipped the search {!r}: it failed with {}",
+                query,
+                error.error_code.name,
+            )
             return None
 
     async def _fetch_candidate_pages(
@@ -250,8 +255,13 @@ class ResearchService:
         async with fetch_semaphore:
             try:
                 return await self._page_service.fetch_page(source_url)
-            except AppException:
-                logger.exception("Skipped {}: fetching the page failed", source_url)
+            except AppException as error:
+                # The cause was logged where it was raised.
+                logger.warning(
+                    "Skipped {}: fetching the page failed with {}",
+                    source_url,
+                    error.error_code.name,
+                )
                 return None
 
     def _build_research_evidence(

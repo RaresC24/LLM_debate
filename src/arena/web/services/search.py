@@ -116,7 +116,12 @@ class SearchService:
             except AppException as error:
                 if error.error_code not in SEARCH_SKIPPED_PROVIDER_ERROR_CODES:
                     raise
-                logger.exception("Skipped {} in a search", provider_name)
+                # The cause was logged where it was raised.
+                logger.warning(
+                    "Skipped {} in a search: it failed with {}",
+                    provider_name,
+                    error.error_code.name,
+                )
                 first_error = first_error or error
         if first_error is not None and not result_lists:
             raise first_error

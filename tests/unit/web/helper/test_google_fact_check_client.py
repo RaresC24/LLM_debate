@@ -19,6 +19,7 @@ from arena.web.helper.google_fact_check_client import (
 from arena.web.models.fact_check import FactCheckModel
 
 SLEEP_PATH = "arena.helper.http_client.asyncio.sleep"
+LOGGER_PATH = "arena.web.helper.google_fact_check_client.logger"
 API_KEY = "fake-fact-check-key"
 QUERY = "nuclear power deaths"
 REVIEW_URL = "https://www.politifact.com/factchecks/2024/claim/"
@@ -222,6 +223,18 @@ class TestGoogleFactCheckClient:
 
         assert error.value.error_code is AppErrorCode.FACT_CHECK_API_REQUEST_FAILED
         assert error.value.__cause__ is not None
+
+    @pytest.mark.asyncio
+    async def test_find_fact_checks_logs_a_failed_request_in_one_line(self) -> None:
+        def answer(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(403, json={"error": {"message": "API disabled."}})
+
+        with patch(LOGGER_PATH) as logger_mock, pytest.raises(AppException):
+            await build_google_fact_check_client(answer).find_fact_checks(QUERY)
+
+        logger_mock.error.assert_called_once()
+        assert logger_mock.error.call_args.args[1:] == ("EXTERNAL_REQUEST_FAILED",)
+        logger_mock.exception.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_find_fact_checks_keeps_the_status_of_an_error_answer(

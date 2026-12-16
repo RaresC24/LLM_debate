@@ -15,6 +15,7 @@ from arena.web.search_providers.wikipedia_search_provider import (
 )
 
 SLEEP_PATH = "arena.helper.http_client.asyncio.sleep"
+LOGGER_PATH = "arena.web.search_providers.wikipedia_search_provider.logger"
 QUERY = "nuclear power in France"
 
 
@@ -96,6 +97,21 @@ class TestWikipediaSearchProvider:
 
         assert error.value.error_code is AppErrorCode.SEARCH_PROVIDER_REQUEST_FAILED
         assert error.value.details == [{"provider_name": "wikipedia"}]
+
+    @pytest.mark.asyncio
+    async def test_find_search_results_logs_a_failed_request_in_one_line(
+        self,
+    ) -> None:
+        provider = build_wikipedia_search_provider(
+            lambda request: httpx.Response(503, text="Service Unavailable")
+        )
+
+        with patch(LOGGER_PATH) as logger_mock, pytest.raises(AppException):
+            await provider.find_search_results(QUERY, 3)
+
+        logger_mock.error.assert_called_once()
+        assert logger_mock.error.call_args.args[1:] == ("EXTERNAL_REQUEST_FAILED",)
+        logger_mock.exception.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_find_search_results_raises_when_the_answer_is_unexpected(

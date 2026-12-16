@@ -142,8 +142,13 @@ class FactCheckService:
         for source_url in source_urls:
             try:
                 page_html = await self._page_service.fetch_page_html(source_url)
-            except AppException:
-                logger.exception("Skipped {}: fetching the page failed", source_url)
+            except AppException as error:
+                # The cause was logged where it was raised.
+                logger.warning(
+                    "Skipped {}: fetching the page failed with {}",
+                    source_url,
+                    error.error_code.name,
+                )
                 failed_page_count += 1
                 continue
             page_fact_checks.extend(

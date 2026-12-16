@@ -95,12 +95,17 @@ class GoogleFactCheckClient:
             return GoogleClaimSearchResponseModel.model_validate(
                 http_response.json_body
             )
-        except (AppException, ValidationError) as error:
-            logger.exception("Searching the Fact Check API failed")
+        except AppException as error:
+            # The cause was logged where it was raised.
+            logger.error(
+                "Searching the Fact Check API failed with {}", error.error_code.name
+            )
             raise AppException(
-                AppErrorCode.FACT_CHECK_API_REQUEST_FAILED,
-                details=error.details if isinstance(error, AppException) else None,
+                AppErrorCode.FACT_CHECK_API_REQUEST_FAILED, details=error.details
             ) from error
+        except ValidationError as error:
+            logger.exception("Reading the Fact Check API answer failed")
+            raise AppException(AppErrorCode.FACT_CHECK_API_REQUEST_FAILED) from error
 
     @classmethod
     def _build_fact_checks(cls, google_claim: GoogleClaimModel) -> list[FactCheckModel]:
