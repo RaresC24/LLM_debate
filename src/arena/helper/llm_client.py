@@ -54,6 +54,7 @@ class LlmClient:
         *,
         response_format: LlmResponseFormatModel | None = None,
         max_tokens: int | None = None,
+        reasoning_effort: str | None = None,
         retry_transient_errors: bool = True,
     ) -> str:
         """
@@ -65,6 +66,7 @@ class LlmClient:
         :param seed: Sampling seed, for an answer that can be repeated
         :param response_format: Optional named schema for caller-side validation
         :param max_tokens: Optional generation limit
+        :param reasoning_effort: How much the model thinks first; "none" turns it off
         :param retry_transient_errors: Retry timeout, throttling and server errors
         :return: The answer's text
         :raises AppException: LLM_OUTPUT_INVALID when the model gives no answer;
@@ -78,6 +80,7 @@ class LlmClient:
             seed=seed,
             response_format=response_format,
             max_tokens=max_tokens,
+            reasoning_effort=reasoning_effort,
         )
         return await self._send_chat(
             chat_completion_request_model, retry_transient_errors=retry_transient_errors
@@ -90,6 +93,7 @@ class LlmClient:
         llm_messages: Sequence[LlmMessageModel],
         temperature: float | None = None,
         seed: int | None = None,
+        reasoning_effort: str | None = None,
     ) -> AnswerModelT:
         """
         Ask a model for an answer that matches a Pydantic model, and validate it.
@@ -103,6 +107,7 @@ class LlmClient:
         :param llm_messages: The chat, oldest message first
         :param temperature: Sampling temperature; None uses the server's default
         :param seed: Sampling seed, for an answer that can be repeated
+        :param reasoning_effort: How much the model thinks first; "none" turns it off
         :return: The validated answer
         :raises AppException: LLM_OUTPUT_INVALID when no attempt gives a valid
             answer; EXTERNAL_SERVICE_UNREACHABLE when the model server isn't running;
@@ -113,6 +118,7 @@ class LlmClient:
             messages=list(llm_messages),
             temperature=temperature,
             seed=seed,
+            reasoning_effort=reasoning_effort,
             response_format=self._build_response_format(answer_model_type),
         )
         for attempt in range(1, LLM_MAX_OUTPUT_ATTEMPTS + 1):

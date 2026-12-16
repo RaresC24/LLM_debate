@@ -60,6 +60,9 @@ class ChatCompletionRequestModel(BaseModel):
         default=None, description="Sampling seed, for an answer that can be repeated"
     )
     max_tokens: int | None = Field(default=None, gt=0, description="Generation limit")
+    reasoning_effort: str | None = Field(
+        default=None, description='How much to think first; "none" turns it off'
+    )
     response_format: LlmResponseFormatModel | None = Field(
         default=None, description="Shape the answer must have; unset for free text"
     )
