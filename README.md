@@ -64,15 +64,16 @@ debaters, the verifier and the judge), run `make mcp-server-http` and connect th
 
 ## Debate tools
 
-The agents reach evidence and the web only through these tools. The search, fact-check
-and ingest tools run on the RAG (`src/arena/rag`); `fetch_page` and `ingest` download
-pages with its fetcher.
+The agents reach evidence and the web only through these tools. The evidence search,
+fact-check and ingest tools run on the RAG (`src/arena/rag`); `fetch_page` and `ingest`
+download pages with its fetcher.
 
 | Tool | What it does |
 |---|---|
 | `check_health` | check that the database and Qdrant answer |
 | `retrieve_evidence` | search the evidence corpus, by motion or domain |
 | `factcheck_lookup` | find published fact checks of close claims |
+| `web_search` | search the web (DuckDuckGo) for pages to read |
 | `fetch_page` | read the text of a web page, marked as untrusted |
 | `ingest` | download a page into a motion's evidence |
 | `ledger_lookup` | find a claim already checked in this debate |
@@ -80,16 +81,9 @@ pages with its fetcher.
 | `ledger_update` | change a recorded claim's verdict or status |
 | `get_ledger` | read every checked claim of a debate, optionally with its history |
 
-**Web search** comes from a ready-made MCP server,
-[duckduckgo-mcp-server](https://github.com/nickclyde/duckduckgo-mcp-server), which the
-orchestrator gives to the verifier only, next to this one:
-
-```json
-"ddg-search": { "command": "uvx", "args": ["duckduckgo-mcp-server"] }
-```
-
-The verifier uses its `search` tool to find pages, then reads them with this server's
-`fetch_page`, not with that server's `fetch_content`: only pages read through
+`web_search` returns leads (title, address, snippet) from DuckDuckGo, the search
+[duckduckgo-mcp-server](https://github.com/nickclyde/duckduckgo-mcp-server) uses too; the
+verifier reads them with `fetch_page` before it quotes them, since only pages read through
 `fetch_page` can be quoted in a verdict. `extract_claims` comes with the claim extractor
 (P4).
 

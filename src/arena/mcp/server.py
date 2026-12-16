@@ -68,6 +68,7 @@ class DebateToolsServer:
             health.check_health,
             rag.retrieve_evidence,
             rag.factcheck_lookup,
+            web.web_search,
             web.fetch_page,
             web.ingest,
             ledger.ledger_lookup,

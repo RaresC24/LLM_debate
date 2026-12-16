@@ -11,6 +11,7 @@ VERIFIER_TOOLS = frozenset(
         "check_health",
         "retrieve_evidence",
         "factcheck_lookup",
+        "web_search",
         "fetch_page",
         "ingest",
         "ledger_lookup",

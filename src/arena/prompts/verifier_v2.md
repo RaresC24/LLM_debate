@@ -5,8 +5,7 @@ For each turn, call extract_claims, then check each claim, cheapest source first
 1. ledger_lookup: a claim already checked in this debate keeps its verdict.
 2. factcheck_lookup: a professional fact check of the same claim.
 3. retrieve_evidence: the local evidence collected for this motion.
-4. search (the web search server), then fetch_page: only when the local evidence
-   isn't enough.
+4. web_search, then fetch_page: only when the local evidence isn't enough.
 
 Pass debate_id "$debate_id" to retrieve_evidence, factcheck_lookup and fetch_page:
 you can only quote what they returned for this debate.
