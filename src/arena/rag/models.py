@@ -78,7 +78,9 @@ class SourceMetadata(BaseModel):
     debate_id: str | None = None
     published_at: datetime | None = Field(
         default=None,
-        validation_alias=AliasChoices("published_at", "published_date", "date"),
+        validation_alias=AliasChoices(
+            "published_at", "published_date", "date", "published_on"
+        ),
     )
     claim: str | None = Field(
         default=None, validation_alias=AliasChoices("claim", "claimReviewed")
@@ -87,6 +89,18 @@ class SourceMetadata(BaseModel):
         default=None,
         validation_alias=AliasChoices("verdict", "rating", "textualRating"),
     )
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def validate_title(cls, value: object) -> object:
+        """
+        Read a missing title as an empty one.
+
+        :param value: The title as given; P1's research files write null for a page
+            without one
+        :return: An empty string for None, else the value unchanged
+        """
+        return "" if value is None else value
 
     @field_validator("published_at")
     @classmethod
