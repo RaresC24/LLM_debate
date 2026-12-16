@@ -1,31 +1,18 @@
-import os
-import urllib.request
-
 import pytest
 
 from arena.verifier import make_verifier
 from arena.verifier.fakes import fake_toolbox
-from arena.verifier.llm import OpenAIBackend
 from arena.verifier.models import ClaimKind, Side, Turn, VerdictLabel
-
-SERVER = os.getenv("ARENA_MODEL_SERVER", "http://localhost:11434/v1")
-MODEL = os.getenv("ARENA_VERIFIER_MODEL", "qwen3:8b")
+from tests.unit.verifier.live import SERVER, LiveBackend, server_is_up
 
 pytestmark = pytest.mark.live
 
 
-def server_is_up() -> bool:
-    try:
-        urllib.request.urlopen(f"{SERVER}/models", timeout=3)
-        return True
-    except OSError:
-        return False
-
-
+@pytest.mark.asyncio
 @pytest.mark.skipif(not server_is_up(), reason=f"no model server at {SERVER}")
-def test_live_verify_turn():
-    verifier = make_verifier(OpenAIBackend(MODEL, SERVER), fake_toolbox())
-    verdicts = verifier.verify_turn(
+async def test_live_verify_turn():
+    verifier = make_verifier(LiveBackend(), fake_toolbox())
+    verdicts = await verifier.verify_turn(
         Turn(
             debate_id="live",
             turn_id="t1",
@@ -36,8 +23,7 @@ def test_live_verify_turn():
                 "Germany shut down its last three nuclear reactors in April 2023, and "
                 "its "
                 "power-sector emissions rose that year. By 2035 renewables will supply "
-                "most of "
-                "Europe. Honestly, nuclear fans are living in the past."
+                "most of Europe. Honestly, nuclear fans are living in the past."
             ),
         )
     )

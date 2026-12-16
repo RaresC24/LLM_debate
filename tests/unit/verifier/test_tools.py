@@ -216,8 +216,7 @@ def test_a_fetched_page_becomes_quotable_sentences():
     assert [e.quote for e in result.evidence] == [
         (
             "Germany's power-sector emissions fell in 2023 to their lowest level in "
-            "decades, as "
-            "coal use dropped."
+            "decades, as coal use dropped."
         ),
         "Electricity demand also fell, and renewables supplied more than half of the "
         "power used.",

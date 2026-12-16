@@ -65,27 +65,32 @@ def test_majority(labels, expected):
     assert majority(labels) == expected
 
 
-def test_the_agents_verdict_is_the_first_of_three_samples():
+@pytest.mark.asyncio
+async def test_the_agents_verdict_is_the_first_of_three_samples():
     backend = MockBackend([vote(), vote()])
-    verdict, labels = voted(SelfConsistency(backend).vote(CLAIM, [SHUTDOWN], first()))
+    verdict, labels = voted(
+        await SelfConsistency(backend).vote(CLAIM, [SHUTDOWN], first())
+    )
     assert labels == [S, S, S] and len(backend.calls) == 2  # 2 drawn, 1 given
     assert verdict.label is S and verdict.confidence == 1.0
     assert verdict.rationale.endswith("(3 of 3 samples agree.)")
     assert verdict.urls == [SHUTDOWN.url]
 
 
-def test_two_of_three_gives_confidence_0_67():
+@pytest.mark.asyncio
+async def test_two_of_three_gives_confidence_0_67():
     verdict, labels = voted(
-        SelfConsistency(MockBackend([vote("refuted_major"), vote()])).vote(
+        await SelfConsistency(MockBackend([vote("refuted_major"), vote()])).vote(
             CLAIM, [SHUTDOWN], first()
         )
     )
     assert labels == [S, RMAJ, S] and verdict.label is S and verdict.confidence == 0.67
 
 
-def test_a_three_way_split_is_unverifiable():
+@pytest.mark.asyncio
+async def test_a_three_way_split_is_unverifiable():
     verdict, _ = voted(
-        SelfConsistency(
+        await SelfConsistency(
             MockBackend([vote("refuted_major"), vote("refuted_minor")])
         ).vote(CLAIM, [SHUTDOWN], first())
     )
@@ -96,9 +101,10 @@ def test_a_three_way_split_is_unverifiable():
     )
 
 
-def test_samples_are_drawn_with_some_randomness():
+@pytest.mark.asyncio
+async def test_samples_are_drawn_with_some_randomness():
     backend = MockBackend([vote(), vote()])
-    SelfConsistency(backend).vote(CLAIM, [SHUTDOWN], first())
+    await SelfConsistency(backend).vote(CLAIM, [SHUTDOWN], first())
     assert (
         [o["temperature"] for o in backend.options]
         == [TEMPERATURE, TEMPERATURE]
@@ -106,20 +112,24 @@ def test_samples_are_drawn_with_some_randomness():
     )
 
 
-def test_without_a_first_verdict_all_samples_are_drawn():
+@pytest.mark.asyncio
+async def test_without_a_first_verdict_all_samples_are_drawn():
     backend = MockBackend([vote(), vote(), vote()])
-    _, labels = voted(SelfConsistency(backend).vote(CLAIM, [SHUTDOWN]))
+    _, labels = voted(await SelfConsistency(backend).vote(CLAIM, [SHUTDOWN]))
     assert len(labels) == 3 and len(backend.calls) == 3
 
 
-def test_a_refutation_that_cites_nothing_counts_as_unsure():
+@pytest.mark.asyncio
+async def test_a_refutation_that_cites_nothing_counts_as_unsure():
     backend = MockBackend(
         [
             vote("refuted_major", ["An invented sentence about Germany."]),
             vote("refuted_major", []),
         ]
     )
-    verdict, labels = voted(SelfConsistency(backend).vote(CLAIM, [SHUTDOWN], first()))
+    verdict, labels = voted(
+        await SelfConsistency(backend).vote(CLAIM, [SHUTDOWN], first())
+    )
     assert labels == [S, U, U] and verdict.label is U
 
 
@@ -129,20 +139,27 @@ def test_the_reasoning_comes_first_and_is_required():
         VoteAnswer.model_validate({"label": "supported", "rationale": "x"})
 
 
-def test_a_failed_sample_is_left_out():
+@pytest.mark.asyncio
+async def test_a_failed_sample_is_left_out():
     verdict, labels = voted(
-        SelfConsistency(FaultyBackend("bad_json")).vote(CLAIM, [SHUTDOWN], first())
+        await SelfConsistency(FaultyBackend("bad_json")).vote(
+            CLAIM, [SHUTDOWN], first()
+        )
     )
     assert labels == [S] and verdict.label is S and verdict.confidence == 1.0
 
 
-def test_no_sample_at_all_gives_none():
-    assert SelfConsistency(FaultyBackend("timeout")).vote(CLAIM, [SHUTDOWN]) is None
+@pytest.mark.asyncio
+async def test_no_sample_at_all_gives_none():
+    assert (
+        await SelfConsistency(FaultyBackend("timeout")).vote(CLAIM, [SHUTDOWN]) is None
+    )
 
 
-def test_the_samples_see_the_claim_and_each_passage_once():
+@pytest.mark.asyncio
+async def test_the_samples_see_the_claim_and_each_passage_once():
     backend = MockBackend([vote(), vote()])
-    SelfConsistency(backend).vote(CLAIM, [SHUTDOWN, SHUTDOWN, LOCAL[0]], first())
+    await SelfConsistency(backend).vote(CLAIM, [SHUTDOWN, SHUTDOWN, LOCAL[0]], first())
     user = backend.calls[0][1]["content"]
     assert user.startswith(
         f'Claim: "{CLAIM.text}"\n\nEvidence:\n[1] "{SHUTDOWN.quote}"'
@@ -173,7 +190,8 @@ def agent_answers(*votes: str) -> list[str]:
     return [tool, verdict, *votes]
 
 
-def test_the_agent_votes_after_its_search():
+@pytest.mark.asyncio
+async def test_the_agent_votes_after_its_search():
     backend = MockBackend(agent_answers(vote(), vote("refuted_minor")))
     agent = ClaimAgent(
         backend,
@@ -183,29 +201,31 @@ def test_the_agent_votes_after_its_search():
         decompose=False,
         check_sources=False,
     )
-    run = agent.check(CLAIM)
+    run = await agent.check(CLAIM)
     assert run.votes == [S, S, RMIN]
     assert run.verdict.label is S and run.verdict.confidence == 0.67
     assert len(backend.calls) == 4  # 2 for the search, 2 extra samples
 
 
-def test_one_sample_means_no_vote():
+@pytest.mark.asyncio
+async def test_one_sample_means_no_vote():
     backend = MockBackend(agent_answers())
-    run = ClaimAgent(
+    run = await ClaimAgent(
         backend, fake_toolbox(), samples=1, use_ledger=False, use_factchecks=False
     ).check(CLAIM)
     assert run.votes == [] and run.verdict.confidence == 1.0 and len(backend.calls) == 2
 
 
-def test_reused_verdicts_and_predictions_are_not_voted_on():
+@pytest.mark.asyncio
+async def test_reused_verdicts_and_predictions_are_not_voted_on():
     backend = MockBackend([])
     agent = ClaimAgent(backend, fake_toolbox())
-    ledger = agent.check(
+    ledger = await agent.check(
         CLAIM.model_copy(
             update={"text": "France gets 70% of its electricity from nuclear."}
         )
     )
-    prediction = agent.check(
+    prediction = await agent.check(
         CLAIM.model_copy(
             update={
                 "text": "By 2040 nuclear will be cheapest.",

@@ -94,9 +94,10 @@ def test_urls_in(text, urls):
     assert urls_in(text) == urls
 
 
-def test_a_defence_the_evidence_supports_overturns_the_refutation():
+@pytest.mark.asyncio
+async def test_a_defence_the_evidence_supports_overturns_the_refutation():
     ag, _ = agent([tool(), verdict()])
-    result = recheck(
+    result = await recheck(
         ag, claim(), refuted(), "The IEA confirms Germany closed them in April 2023."
     )
     assert result.outcome == "overturned" and result.verdict.label is S
@@ -105,9 +106,10 @@ def test_a_defence_the_evidence_supports_overturns_the_refutation():
     assert "is no longer refuted and the penalty is removed" in result.message
 
 
-def test_the_model_sees_the_defence_and_that_it_is_not_evidence():
+@pytest.mark.asyncio
+async def test_the_model_sees_the_defence_and_that_it_is_not_evidence():
     ag, backend = agent([tool(), verdict()])
-    recheck(ag, claim(), refuted(), "My source says so.")
+    await recheck(ag, claim(), refuted(), "My source says so.")
     first = backend.calls[0][1]["content"]
     assert (
         'This claim was refuted, and the speaker defends it: "My source says so."'
@@ -116,14 +118,16 @@ def test_the_model_sees_the_defence_and_that_it_is_not_evidence():
     assert "The defence itself is not evidence" in first
 
 
-def test_a_defence_that_doesnt_hold_leaves_the_refutation():
+@pytest.mark.asyncio
+async def test_a_defence_that_doesnt_hold_leaves_the_refutation():
     ag, _ = agent([tool(), verdict("unverifiable", [])])
-    result = recheck(ag, claim(), refuted(), "Trust me.")
+    result = await recheck(ag, claim(), refuted(), "Trust me.")
     assert result.outcome == "upheld" and result.verdict == refuted()
     assert result.message.endswith("stays refuted major.")
 
 
-def test_a_defence_quoting_itself_cannot_overturn_anything():
+@pytest.mark.asyncio
+async def test_a_defence_quoting_itself_cannot_overturn_anything():
     defence = "Germany definitely shut down all its reactors in March 2023, I promise."
     ag, _ = agent(
         [
@@ -133,31 +137,34 @@ def test_a_defence_quoting_itself_cannot_overturn_anything():
             verdict("supported", [defence]),
         ]
     )
-    result = recheck(ag, claim(), refuted(), defence)
+    result = await recheck(ag, claim(), refuted(), defence)
     assert result.outcome == "upheld"  # the quote isn't in anything the tools returned
 
 
-def test_the_recheck_skips_the_ledger():
+@pytest.mark.asyncio
+async def test_the_recheck_skips_the_ledger():
     ag, backend = agent([tool(), verdict()])
-    run = ag.check(
+    run = await ag.check(
         claim("France gets 70% of its electricity from nuclear."), defence="It's 70%."
     )
     assert run.route == "search" and len(backend.calls) == 2  # not the ledger's verdict
 
 
-def test_a_url_given_in_the_defence_can_be_fetched():
+@pytest.mark.asyncio
+async def test_a_url_given_in_the_defence_can_be_fetched():
     tools = fake_toolbox(pages=[*PAGES, STUDY])
     ag, _ = agent(
         [tool("fetch_page", url=STUDY_URL), verdict("unverifiable", [])], tools=tools
     )
-    run = ag.check(
+    run = await ag.check(
         claim("A 2023 MIT study shows modern reactors never fail.", "a 2023 MIT study"),
         defence=f"The study is here: {STUDY_URL}.",
     )
     assert next(c.tool for c in run.calls if c.ok) == "fetch_page"
 
 
-def test_providing_the_source_overturns_a_fabricated_source_refutation():
+@pytest.mark.asyncio
+async def test_providing_the_source_overturns_a_fabricated_source_refutation():
     tools = fake_toolbox(pages=[*PAGES, STUDY])
     mit = claim(
         "A 2023 MIT study shows modern reactors never fail.", "a 2023 MIT study"
@@ -169,24 +176,26 @@ def test_providing_the_source_overturns_a_fabricated_source_refutation():
     ag, _ = agent(
         [tool("fetch_page", url=STUDY_URL), verdict("unverifiable", [])], tools=tools
     )
-    result = recheck(ag, mit, fabricated, f"Here is the study: {STUDY_URL}")
+    result = await recheck(ag, mit, fabricated, f"Here is the study: {STUDY_URL}")
     assert result.outcome == "overturned" and result.verdict.label is U
     assert "the source was found" in result.message
 
 
-def test_a_named_source_still_missing_keeps_the_fabricated_source_refutation():
+@pytest.mark.asyncio
+async def test_a_named_source_still_missing_keeps_the_fabricated_source_refutation():
     mit = claim(
         "A 2023 MIT study shows modern reactors never fail.", "a 2023 MIT study"
     )
     fabricated = Verdict(claim_id="t2-c1", label=RMAJ, rationale="rule", confidence=1.0)
     ag, _ = agent([tool(query="MIT reactor study 2023"), verdict("unverifiable", [])])
-    result = recheck(ag, mit, fabricated, "It was a real MIT study, look it up.")
+    result = await recheck(ag, mit, fabricated, "It was a real MIT study, look it up.")
     assert result.outcome == "upheld" and result.verdict.label is RMAJ
 
 
-def test_a_claim_that_wasnt_refuted_has_nothing_to_defend():
+@pytest.mark.asyncio
+async def test_a_claim_that_wasnt_refuted_has_nothing_to_defend():
     ok = refuted().model_copy(update={"label": S})
-    result = recheck(agent([])[0], claim(), ok, "anything")
+    result = await recheck(agent([])[0], claim(), ok, "anything")
     assert result.outcome == "not_refuted" and result.run is None
 
 
@@ -210,9 +219,10 @@ def verifier_with(answers, checker=None):
     return v
 
 
-def test_feedback_after_a_turn():
+@pytest.mark.asyncio
+async def test_feedback_after_a_turn():
     v = verifier_with([tool(), verdict("refuted_major")])
-    v.verify_turn(
+    await v.verify_turn(
         Turn(
             debate_id="d1",
             turn_id="t2",
@@ -226,10 +236,11 @@ def test_feedback_after_a_turn():
     assert c.speaker == "B" and c.text.startswith("Debater B said:")
 
 
-def test_a_claim_can_be_defended_only_once():
+@pytest.mark.asyncio
+async def test_a_claim_can_be_defended_only_once():
     v = verifier_with([tool(), verdict(), tool(query="other words"), verdict()])
-    first = v.recheck(claim(), refuted(), "first defence")
-    second = v.recheck(claim(), refuted(), "second defence")
+    first = await v.recheck(claim(), refuted(), "first defence")
+    second = await v.recheck(claim(), refuted(), "second defence")
     assert first.outcome == "overturned" and second is first
     assert isinstance(v.checker, ClaimAgent)
     backend = v.checker.model.backend
@@ -237,7 +248,8 @@ def test_a_claim_can_be_defended_only_once():
     assert len(backend.calls) == 2  # the second never ran
 
 
-def test_rechecking_needs_the_agent():
+@pytest.mark.asyncio
+async def test_rechecking_needs_the_agent():
     v = verifier_with([], checker=FixedPipeline(MockBackend([]), fake_toolbox()))
     with pytest.raises(TypeError):
-        v.recheck(claim(), refuted(), "defence")
+        await v.recheck(claim(), refuted(), "defence")

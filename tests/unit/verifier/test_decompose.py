@@ -22,8 +22,7 @@ PARTS = [
 SHUTDOWN = LOCAL[1]
 EMISSIONS = (
     "Germany's power-sector emissions fell in 2023 to their lowest level in decades, "
-    "as "
-    "coal use dropped."
+    "as coal use dropped."
 )
 
 
@@ -52,35 +51,42 @@ def test_looks_compound(text, expected):
     assert looks_compound(text) is expected
 
 
-def test_a_compound_claim_is_split():
+@pytest.mark.asyncio
+async def test_a_compound_claim_is_split():
     backend = MockBackend([split(*PARTS)])
-    assert Decomposer(backend).split(claim()) == PARTS
+    assert await Decomposer(backend).split(claim()) == PARTS
     assert backend.calls[0][1]["content"] == f'Claim: "{COMPOUND}"\n/no_think'
 
 
-def test_a_single_fact_is_not_sent_to_the_model():
+@pytest.mark.asyncio
+async def test_a_single_fact_is_not_sent_to_the_model():
     backend = MockBackend([])
     assert (
-        Decomposer(backend).split(claim(PARTS[0])) == [PARTS[0]] and backend.calls == []
+        await Decomposer(backend).split(claim(PARTS[0])) == [PARTS[0]]
+        and backend.calls == []
     )
 
 
-def test_the_model_may_say_it_is_one_fact():
-    assert Decomposer(MockBackend([split(COMPOUND)])).split(claim()) == [COMPOUND]
+@pytest.mark.asyncio
+async def test_the_model_may_say_it_is_one_fact():
+    assert await Decomposer(MockBackend([split(COMPOUND)])).split(claim()) == [COMPOUND]
 
 
-def test_a_part_the_claim_never_said_cancels_the_split():
+@pytest.mark.asyncio
+async def test_a_part_the_claim_never_said_cancels_the_split():
     invented = split(PARTS[0], "Germany's coal plants were all closed in 2022.")
-    assert Decomposer(MockBackend([invented])).split(claim()) == [COMPOUND]
+    assert await Decomposer(MockBackend([invented])).split(claim()) == [COMPOUND]
 
 
-def test_if_the_model_fails_the_claim_stays_whole():
-    assert Decomposer(FaultyBackend("bad_json")).split(claim()) == [COMPOUND]
+@pytest.mark.asyncio
+async def test_if_the_model_fails_the_claim_stays_whole():
+    assert await Decomposer(FaultyBackend("bad_json")).split(claim()) == [COMPOUND]
 
 
-def test_at_most_three_parts():
+@pytest.mark.asyncio
+async def test_at_most_three_parts():
     four = split(*(["Germany shut down its reactors."] * 2 + PARTS))
-    assert Decomposer(MockBackend([four] * 3)).split(claim()) == [COMPOUND]
+    assert await Decomposer(MockBackend([four] * 3)).split(claim()) == [COMPOUND]
 
 
 def run(
@@ -156,11 +162,12 @@ PART_ANSWERS = [
 ]
 
 
-def test_the_agent_checks_each_part_and_combines_them():
+@pytest.mark.asyncio
+async def test_the_agent_checks_each_part_and_combines_them():
     agent = ClaimAgent(
         MockBackend(PART_ANSWERS), fake_toolbox(), samples=1, check_sources=False
     )
-    result = agent.check(claim())
+    result = await agent.check(claim())
     assert result.route == "split" and result.verdict.label is RMAJ
     assert [p.verdict.label for p in result.parts] == [S, RMAJ]
     assert [p.verdict.claim_id for p in result.parts] == ["t1-c1.1", "t1-c1.2"]
@@ -172,7 +179,8 @@ def test_the_agent_checks_each_part_and_combines_them():
     ] == ["retrieve_evidence", "retrieve_evidence", "web_search", "fetch_page"]
 
 
-def test_the_parts_share_the_claims_tool_budget():
+@pytest.mark.asyncio
+async def test_the_parts_share_the_claims_tool_budget():
     agent = ClaimAgent(
         MockBackend(
             [split(*PARTS)] + [tool(query=f"Germany 2023 {n}") for n in range(10)]
@@ -183,11 +191,12 @@ def test_the_parts_share_the_claims_tool_budget():
         use_ledger=False,
         use_factchecks=False,
     )
-    result = agent.check(claim())
+    result = await agent.check(claim())
     assert [len(p.calls) for p in result.parts] == [4, 4]  # 8 calls // 2 parts
 
 
-def test_a_part_can_be_answered_by_the_ledger():
+@pytest.mark.asyncio
+async def test_a_part_can_be_answered_by_the_ledger():
     ledger_part = "France gets 70% of its electricity from nuclear."
     text = (
         f"{ledger_part[:-1]} and Germany shut down its last three nuclear reactors in "
@@ -198,21 +207,22 @@ def test_a_part_can_be_answered_by_the_ledger():
         tool(query="Germany nuclear reactors shut down"),
         verdict("supported", SHUTDOWN.quote),
     ]
-    result = ClaimAgent(
+    result = await ClaimAgent(
         MockBackend(answers), fake_toolbox(), samples=1, check_sources=False
     ).check(claim(text))
     assert [p.route for p in result.parts] == ["ledger", "search"]
     assert result.verdict.label is RMIN  # the ledger said refuted_minor
 
 
-def test_decomposition_can_be_switched_off():
+@pytest.mark.asyncio
+async def test_decomposition_can_be_switched_off():
     backend = MockBackend(
         [
             tool(query="Germany nuclear reactors shut down"),
             verdict("supported", SHUTDOWN.quote),
         ]
     )
-    result = ClaimAgent(
+    result = await ClaimAgent(
         backend, fake_toolbox(), samples=1, decompose=False, check_sources=False
     ).check(claim())
     assert result.route == "search" and result.parts == []

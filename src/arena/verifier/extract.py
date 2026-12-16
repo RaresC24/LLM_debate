@@ -45,12 +45,12 @@ class LLMClaimExtractor:
             {"role": "user", "content": user},
         ]
 
-    def extract(self, turn: Turn) -> list[Claim]:
+    async def extract(self, turn: Turn) -> list[Claim]:
         self.used_fallback = False
         if not turn.text.strip():
             return []
         try:
-            out = self.model.generate(self.messages(turn), think=self.think)
+            out = await self.model.generate(self.messages(turn), think=self.think)
         except StructuredOutputError:
             if self.fallback is None:
                 raise
@@ -58,5 +58,5 @@ class LLMClaimExtractor:
                 "claim extraction failed for %s; using the fallback", turn.turn_id
             )
             self.used_fallback = True
-            return self.fallback.extract(turn)[: self.max_claims]
+            return (await self.fallback.extract(turn))[: self.max_claims]
         return select_claims(out.claims, turn, self.max_claims)

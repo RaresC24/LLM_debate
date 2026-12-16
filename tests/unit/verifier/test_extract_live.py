@@ -1,30 +1,17 @@
-import os
-import urllib.request
-
 import pytest
 
 from arena.verifier import LLMClaimExtractor
-from arena.verifier.llm import OpenAIBackend
 from arena.verifier.models import ClaimKind, Side, Turn
-
-SERVER = os.getenv("ARENA_MODEL_SERVER", "http://localhost:11434/v1")
-MODEL = os.getenv("ARENA_VERIFIER_MODEL", "qwen3:8b")
+from tests.unit.verifier.live import SERVER, LiveBackend, server_is_up
 
 pytestmark = pytest.mark.live
 
 
-def server_is_up() -> bool:
-    try:
-        urllib.request.urlopen(f"{SERVER}/models", timeout=3)
-        return True
-    except OSError:
-        return False
-
-
+@pytest.mark.asyncio
 @pytest.mark.skipif(not server_is_up(), reason=f"no model server at {SERVER}")
-def test_live_extraction():
-    ex = LLMClaimExtractor(OpenAIBackend(MODEL, SERVER))
-    claims = ex.extract(
+async def test_live_extraction():
+    ex = LLMClaimExtractor(LiveBackend())
+    claims = await ex.extract(
         Turn(
             debate_id="live",
             turn_id="t1",

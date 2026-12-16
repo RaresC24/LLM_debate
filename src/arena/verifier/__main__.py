@@ -1,25 +1,32 @@
-"""
+"""Try the verifier by hand. The model server comes from LLM__BASE_URL (or --server).
 
 python -m arena.verifier extract "France gets 70% of its electricity from nuclear."
-python -m arena.verifier extract --baseline "..." python -m arena.verifier check
-"Germany shut its last three reactors in April 2023." python -m arena.verifier check
---budget 4 --think "..." python -m arena.verifier check --method fixed "..."     (or
---method nli: no language model) python -m arena.verifier verify --side CON "Germany
-shut its reactors in 2023. Shame." python -m arena.verifier verify --method nli "..."
+python -m arena.verifier extract --baseline "..."
+python -m arena.verifier check "Germany shut its last three reactors in April 2023."
+python -m arena.verifier check --budget 4 --think "..."
+python -m arena.verifier check --method fixed "..."  (or nli: no language model)
+python -m arena.verifier verify --side CON "Germany shut its reactors in 2023."
+python -m arena.verifier recheck "..." --defence "The record is at https://..."
+python -m arena.verifier g3 --limit 2
 python -m arena.verifier extract --server lmstudio --model qwen3-8b "..."
 """
 
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import os
 import time
+from typing import TYPE_CHECKING
 
 from arena.verifier.baseline import RegexClaimExtractor
 from arena.verifier.extract import LLMClaimExtractor
 from arena.verifier.models import Claim, ClaimKind, Side, Turn
 from arena.verifier.tools import MAX_TOOL_CALLS
+
+if TYPE_CHECKING:
+    from arena.app_context import AppContext
 
 SERVERS = {
     "ollama": "http://localhost:11434/v1",
@@ -37,20 +44,13 @@ def _model_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--server",
         default=None,
-        help="ollama, lmstudio or a full URL (default: $ARENA_MODEL_SERVER, "
-        "else ollama)",
+        help="ollama, lmstudio or a full URL, for this run only (default: "
+        "LLM__BASE_URL)",
     )
 
 
-def _backend(args: argparse.Namespace):
-    from arena.verifier.llm import OpenAIBackend
-
-    # a reasoning trace needs room: 1024 tokens can run out before the JSON answer
-    return OpenAIBackend(
-        args.model,
-        SERVERS.get(args.server, args.server),
-        max_tokens=8192 if args.think else 1024,
-    )
+def _backend(args: argparse.Namespace, app_context: AppContext):
+    return app_context.build_verifier_backend(args.model)
 
 
 def _checker_options(parser: argparse.ArgumentParser) -> None:
@@ -69,7 +69,7 @@ def _checker_options(parser: argparse.ArgumentParser) -> None:
     _model_options(parser)
 
 
-def _checker(args: argparse.Namespace, tools=None):
+def _checker(args: argparse.Namespace, app_context: AppContext, tools=None):
     """The claim checker for --method, on the fake tools unless `tools` is given."""
     from arena.verifier.fakes import fake_toolbox
 
@@ -80,13 +80,15 @@ def _checker(args: argparse.Namespace, tools=None):
     if args.method == "fixed":
         from arena.verifier.fixed import FixedPipeline
 
-        return FixedPipeline(_backend(args), tools or fake_toolbox(), think=args.think)
+        return FixedPipeline(
+            _backend(args, app_context), tools or fake_toolbox(), think=args.think
+        )
     from arena.verifier.agent import ClaimAgent
 
     # the CLI plays the orchestrator's part and allows writes, so a cited web page is
     # ingested
     return ClaimAgent(
-        _backend(args),
+        _backend(args, app_context),
         tools or fake_toolbox(ingest_token="cli"),
         max_calls=args.budget,
         think=args.think,
@@ -151,10 +153,26 @@ def main(argv: list[str] | None = None) -> None:
         "recheck": defend,
         "g3": golden,
     }
-    commands[args.command](args)
+    asyncio.run(_run(commands[args.command], args))
 
 
-def extract(args: argparse.Namespace) -> None:
+async def _run(command, args: argparse.Namespace) -> None:
+    """Open the app's shared objects (the model client among them), as main's own
+    commands do, and run the command with them."""
+    from arena.app_context import AppContext
+    from arena.config.settings import get_settings
+
+    settings = get_settings()
+    if args.server:  # this run only, instead of LLM__BASE_URL
+        llm = settings.llm.model_copy(
+            update={"base_url": SERVERS.get(args.server, args.server)}
+        )
+        settings = settings.model_copy(update={"llm": llm})
+    async with AppContext.open(settings) as app_context:
+        await command(args, app_context)
+
+
+async def extract(args: argparse.Namespace, app_context: AppContext) -> None:
     turn = Turn(
         debate_id="cli",
         turn_id="t1",
@@ -167,10 +185,12 @@ def extract(args: argparse.Namespace) -> None:
         extractor = RegexClaimExtractor()
     else:
         extractor = LLMClaimExtractor(
-            _backend(args), think=args.think, fallback=RegexClaimExtractor()
+            _backend(args, app_context),
+            think=args.think,
+            fallback=RegexClaimExtractor(),
         )
     start = time.perf_counter()
-    claims = extractor.extract(turn)
+    claims = await extractor.extract(turn)
     seconds = time.perf_counter() - start
     for claim in claims:
         print(json.dumps(claim.model_dump(mode="json"), ensure_ascii=False))
@@ -182,7 +202,7 @@ def extract(args: argparse.Namespace) -> None:
     print(f"-- {len(claims)} claims in {seconds:.1f}s{note}")
 
 
-def check(args: argparse.Namespace) -> None:
+async def check(args: argparse.Namespace, app_context: AppContext) -> None:
     claim = Claim(
         claim_id="t1-c1",
         turn_id="t1",
@@ -190,9 +210,9 @@ def check(args: argparse.Namespace) -> None:
         kind=ClaimKind.FACTUAL,
         priority=1,
     )
-    checker = _checker(args)
+    checker = _checker(args, app_context)
     start = time.perf_counter()
-    run = checker.check(claim)
+    run = await checker.check(claim)
     seconds = time.perf_counter() - start
     for n, call in enumerate(run.calls, start=1):
         outcome = "ok" if call.ok else f"error: {call.error}"
@@ -213,7 +233,7 @@ def check(args: argparse.Namespace) -> None:
     )
 
 
-def verify(args: argparse.Namespace) -> None:
+async def verify(args: argparse.Namespace, app_context: AppContext) -> None:
     from arena.verifier.verifier import Verifier
 
     turn = Turn(
@@ -225,26 +245,25 @@ def verify(args: argparse.Namespace) -> None:
         text=args.text,
     )
     extractor = LLMClaimExtractor(
-        _backend(args), think=args.think, fallback=RegexClaimExtractor()
+        _backend(args, app_context), think=args.think, fallback=RegexClaimExtractor()
     )
-    verifier = Verifier(extractor, _checker(args))
+    verifier = Verifier(extractor, _checker(args, app_context))
     start = time.perf_counter()
-    verdicts = verifier.verify_turn(turn)
+    verdicts = await verifier.verify_turn(turn)
     seconds = time.perf_counter() - start
     for claim, run in zip(verifier.last_claims, verifier.last_runs, strict=True):
         v = run.verdict
         print(f"{claim.claim_id} [{claim.kind.value}, p{claim.priority}] {claim.text}")
         print(
             f"   -> {v.label.value} via {run.route}, {len(run.calls)} tool calls, "
-            f"confidence "
-            f"{v.confidence}: {v.rationale}"
+            f"confidence {v.confidence}: {v.rationale}"
         )
         for quote, url in zip(v.quotes, v.urls, strict=False):
             print(f'      "{quote}" {url}')
     print(f"-- {len(verdicts)} verdicts in {seconds:.1f}s ({args.method})")
 
 
-def golden(args: argparse.Namespace) -> None:
+async def golden(args: argparse.Namespace, app_context: AppContext) -> None:
     from pathlib import Path
 
     from arena.verifier.g3 import evaluate, g3_toolbox, load_g3
@@ -252,27 +271,25 @@ def golden(args: argparse.Namespace) -> None:
 
     debates = load_g3()[: args.limit]
     extractor = LLMClaimExtractor(
-        _backend(args), think=args.think, fallback=RegexClaimExtractor()
+        _backend(args, app_context), think=args.think, fallback=RegexClaimExtractor()
     )
-    verifier = Verifier(extractor, _checker(args, g3_toolbox()))
+    verifier = Verifier(extractor, _checker(args, app_context, g3_toolbox()))
 
     def progress(debate, report):
         rows = [r for r in report.rows if r.debate_id == debate.debate_id]
         hits = sum(r.detected for r in rows if r.planted)
         print(
             f"{debate.debate_id}: {hits} of {sum(r.planted for r in rows)} planted "
-            f"claims "
-            f"refuted",
+            f"claims refuted",
             flush=True,
         )
 
-    report = evaluate(verifier, debates, progress)
+    report = await evaluate(verifier, debates, progress)
     m = report.metrics()
     print(
         f"-- detection recall {m['detection_recall']} on {m['planted']} planted claims "
         f"({args.method}), false alarms {m['false_alarms']} on {m['true']} true "
-        f"claims, "
-        f"{m['seconds']}s"
+        f"claims, {m['seconds']}s"
     )
     for kind, recall in m["recall_by_type"].items():
         print(f"   {kind:20} {recall}")
@@ -281,11 +298,13 @@ def golden(args: argparse.Namespace) -> None:
         f"true claims supported {m['true_supported']}"
     )
     if args.output:
-        Path(args.output).write_text(report.to_json(), encoding="utf-8")
+        await asyncio.to_thread(
+            Path(args.output).write_text, report.to_json(), encoding="utf-8"
+        )
         print(f"-- written to {args.output}")
 
 
-def defend(args: argparse.Namespace) -> None:
+async def defend(args: argparse.Namespace, app_context: AppContext) -> None:
     from arena.verifier.feedback import correction
     from arena.verifier.recheck import recheck
 
@@ -307,15 +326,15 @@ def defend(args: argparse.Namespace) -> None:
     )
     from arena.verifier.agent import ClaimAgent
 
-    agent = _checker(args)
+    agent = _checker(args, app_context)
     if not isinstance(agent, ClaimAgent):  # only the agent can read a defence
         raise SystemExit("recheck needs the agent")
-    first = agent.check(claim).verdict
+    first = (await agent.check(claim)).verdict
     print(f"check:   {first.label.value} ({first.confidence}): {first.rationale}")
     fix = correction(turn, claim, first)
     if fix is not None:
         print(f"shown:   {fix.text}")
-    result = recheck(agent, claim, first, args.defence)
+    result = await recheck(agent, claim, first, args.defence)
     print(f"recheck: {result.outcome}: {result.message}")
 
 

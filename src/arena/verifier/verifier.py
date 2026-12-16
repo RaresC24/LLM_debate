@@ -18,7 +18,7 @@ class ClaimChecker(Protocol):
     """Anything that checks one claim: the agent, the fixed pipeline, the NLI
     baseline, a fake."""
 
-    def check(self, claim: Claim) -> AgentRun: ...
+    async def check(self, claim: Claim) -> AgentRun: ...
 
 
 class Verifier:
@@ -35,13 +35,13 @@ class Verifier:
         self.last_runs: list[AgentRun] = []
         self.rechecks: dict[str, Recheck] = {}  # claim_id -> its one recheck
 
-    def verify_turn(self, turn: Turn, ctx: object | None = None) -> list[Verdict]:
+    async def verify_turn(self, turn: Turn, ctx: object | None = None) -> list[Verdict]:
         """One Verdict per claim, in the claims' order (most checkable first). `ctx`
         is the orchestrator's context; commit 0 defines it, and nothing uses it
         yet."""
         self.last_turn = turn
-        self.last_claims = self.extractor.extract(turn)
-        self.last_runs = [self.checker.check(claim) for claim in self.last_claims]
+        self.last_claims = await self.extractor.extract(turn)
+        self.last_runs = [await self.checker.check(claim) for claim in self.last_claims]
         return [run.verdict for run in self.last_runs]
 
     def feedback(self) -> list[Correction]:
@@ -52,14 +52,14 @@ class Verifier:
             self.last_turn, self.last_claims, [r.verdict for r in self.last_runs]
         )
 
-    def recheck(self, claim: Claim, verdict: Verdict, defence: str) -> Recheck:
+    async def recheck(self, claim: Claim, verdict: Verdict, defence: str) -> Recheck:
         """Recheck a refuted claim against the debater's defence. A claim may be
         defended once (team plan): a second defence gets the first answer back."""
         if claim.claim_id in self.rechecks:
             return self.rechecks[claim.claim_id]
         if not isinstance(self.checker, ClaimAgent):
             raise TypeError("rechecking a defence needs the agent as the claim checker")
-        result = recheck(self.checker, claim, verdict, defence)
+        result = await recheck(self.checker, claim, verdict, defence)
         if result.outcome != "not_refuted":
             self.rechecks[claim.claim_id] = result
         return result

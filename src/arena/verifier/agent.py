@@ -171,7 +171,7 @@ class ClaimAgent:
         )
         self.graph = self._build_graph()
 
-    def check(self, claim: Claim, defence: str | None = None) -> AgentRun:
+    async def check(self, claim: Claim, defence: str | None = None) -> AgentRun:
         """Check one claim, cheapest source first: a prediction needs nothing; then
         the ledger and the fact-checks; then, split into parts if it is compound,
         the search loop and the vote; last, the fabricated-source rule.
@@ -192,7 +192,7 @@ class ClaimAgent:
             )
         if defence is not None:
             return self._check_source(
-                claim, self._search(claim, self.max_calls, defence)
+                claim, await self._search(claim, self.max_calls, defence)
             )
         lookups = ToolBudget(
             max_calls=len(LOOKUP_TOOLS)
@@ -200,15 +200,15 @@ class ClaimAgent:
         reused = self._reuse(claim, lookups)
         if reused is not None:
             return reused
-        parts = self.splitter.split(claim) if self.splitter else [claim.text]
+        parts = await self.splitter.split(claim) if self.splitter else [claim.text]
         if len(parts) > 1:
-            run = self._check_parts(claim, parts)
+            run = await self._check_parts(claim, parts)
         else:
-            run = self._search(claim, self.max_calls)
+            run = await self._search(claim, self.max_calls)
         run.calls = lookups.calls + run.calls
         return self._check_source(claim, run)
 
-    def _check_parts(self, claim: Claim, parts: list[str]) -> AgentRun:
+    async def _check_parts(self, claim: Claim, parts: list[str]) -> AgentRun:
         """R4: each part is checked like a claim of its own (ledger, fact-checks,
         search, vote), sharing the claim's tool budget, and the verdicts are
         combined."""
@@ -225,7 +225,7 @@ class ClaimAgent:
             lookups = ToolBudget(max_calls=len(LOOKUP_TOOLS))
             run = self._reuse(part, lookups)
             if run is None:
-                run = self._search(part, per_part)
+                run = await self._search(part, per_part)
                 run.calls = lookups.calls + run.calls
             runs.append(run)
         return AgentRun(
@@ -236,7 +236,7 @@ class ClaimAgent:
             parts=runs,
         )
 
-    def _search(
+    async def _search(
         self, claim: Claim, max_calls: int, defence: str | None = None
     ) -> AgentRun:
         """The search loop (the LangGraph graph), then the vote, then ingest."""
@@ -257,13 +257,13 @@ class ClaimAgent:
         # each tool call is 2 graph steps (decide, act); each sent-back verdict is 1
         # more; the last decide and finish are 2 more
         limit = 2 * max_calls + MAX_REJECTIONS + 6
-        end = self.graph.invoke(state, config={"recursion_limit": limit})
+        end = await self.graph.ainvoke(state, config={"recursion_limit": limit})
         verdict, votes = end["verdict"], []
         if self.voter is not None and end["evidence"]:
             # the agent's own verdict is the first sample, unless it was forced
             # (confidence 0)
             first = verdict if verdict.confidence > 0 else None
-            voted = self.voter.vote(claim, end["evidence"], first)
+            voted = await self.voter.vote(claim, end["evidence"], first)
             if voted is not None:
                 verdict, votes = voted
         writes = self._ingest_cited(verdict, end["fetched"])
@@ -380,7 +380,7 @@ class ClaimAgent:
         graph.add_edge("finish", END)
         return graph.compile()
 
-    def _decide(self, state: AgentState) -> dict:
+    async def _decide(self, state: AgentState) -> dict:
         """Ask the model for its next step. Once the budget is used up, it must give
         a verdict."""
         messages = state["messages"]
@@ -389,7 +389,7 @@ class ClaimAgent:
         ):
             messages = [*messages, self._user(BUDGET_USED_UP)]
         try:
-            step = self.model.generate(messages, think=self.think)
+            step = await self.model.generate(messages, think=self.think)
         except StructuredOutputError as e:
             log.warning("no valid agent step for %s: %s", state["claim"].claim_id, e)
             return {
@@ -489,8 +489,7 @@ class ClaimAgent:
             ):  # only searches that ran: a refused one may be tried later
                 return (
                     "you already ran that search; rewrite the query (other words, "
-                    "names "
-                    "or numbers)."
+                    "names or numbers)."
                 )
         return None
 
@@ -543,8 +542,7 @@ class ClaimAgent:
                 "a verdict other than unverifiable must quote at least one sentence, "
                 "word for "
                 "word, from the local passages or the pages you fetched (search "
-                "snippets "
-                "can't be quoted)."
+                "snippets can't be quoted)."
             )
         invented = [q for q in step.quotes if q not in quotes]
         if invented:
@@ -572,8 +570,7 @@ class ClaimAgent:
                 "Check whether the defence holds: search for what it points to, and "
                 "fetch "
                 "any URL it gives. The defence itself is not evidence: quote only what "
-                "the "
-                "tools return."
+                "the tools return."
             )
         text += "\nStart by searching for evidence with a tool."
         return [{"role": "system", "content": self.system_prompt}, self._user(text)]

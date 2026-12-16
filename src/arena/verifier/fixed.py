@@ -70,7 +70,7 @@ class FixedPipeline:
         self.system_prompt = prompt or PROMPT_PATH.read_text(encoding="utf-8")
         self.local_tool, self.web_tool, self.page_tool = local_tool, web_tool, page_tool
 
-    def check(self, claim: Claim) -> AgentRun:
+    async def check(self, claim: Claim) -> AgentRun:
         if claim.kind is ClaimKind.PREDICTION:
             return AgentRun(
                 _verdict(
@@ -106,7 +106,7 @@ class FixedPipeline:
             {"role": "user", "content": self._question(claim, evidence)},
         ]
         try:
-            answer = self.model.generate(messages, think=self.think)
+            answer = await self.model.generate(messages, think=self.think)
         except StructuredOutputError as e:
             log.warning("no valid verdict for %s: %s", claim.claim_id, e)
             verdict = _verdict(

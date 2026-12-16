@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 from importlib import import_module
 from typing import Any, Protocol
@@ -100,7 +101,7 @@ class NLIBaseline:
         self.last_joint: NLIScores | None = None  # the last claim's scores, for traces
         self.last_scores: list[tuple[NLIScores, Evidence]] = []
 
-    def check(self, claim: Claim) -> AgentRun:
+    async def check(self, claim: Claim) -> AgentRun:
         self.last_joint, self.last_scores = None, []
         if claim.kind is ClaimKind.PREDICTION:
             return AgentRun(
@@ -132,10 +133,14 @@ class NLIBaseline:
                 list(budget.calls),
             )
 
-        joint = self.scorer.score(" ".join(e.quote for e in evidence), claim.text)
+        # the model runs on the CPU and blocks, so it scores in a worker thread
+        joint = await asyncio.to_thread(
+            self.scorer.score, " ".join(e.quote for e in evidence), claim.text
+        )
         self.last_joint = joint
         self.last_scores = [
-            (self.scorer.score(e.quote, claim.text), e) for e in evidence
+            (await asyncio.to_thread(self.scorer.score, e.quote, claim.text), e)
+            for e in evidence
         ]
         if (
             joint.contradiction >= self.threshold

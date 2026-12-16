@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from arena.verifier import (
     AgentRun,
     ClaimAgent,
@@ -16,15 +18,13 @@ TEXT = (
     "Germany shut down its last three nuclear reactors in April 2023, and its "
     "power-sector "
     "emissions rose that year. By 2035 renewables will supply most of Europe. "
-    "Honestly, "
-    "nuclear fans are living in the past."
+    "Honestly, nuclear fans are living in the past."
 )
 SHUTDOWN = "Germany shut down its last three nuclear reactors on 15 April 2023."
 SHUTDOWN_URL = "https://example.org/evidence/germany-nuclear-exit"
 EMISSIONS = (
     "Germany's power-sector emissions fell in 2023 to their lowest level in decades, "
-    "as "
-    "coal use dropped."
+    "as coal use dropped."
 )
 EMISSIONS_URL = "https://example.org/evidence/germany-emissions-2023"
 
@@ -92,9 +92,10 @@ def verifier(extractor_backend=None, agent_answers=AGENT_ANSWERS):
     return Verifier(extractor, agent), agent_backend
 
 
-def test_one_verdict_per_claim_in_the_claims_order():
+@pytest.mark.asyncio
+async def test_one_verdict_per_claim_in_the_claims_order():
     v, _ = verifier()
-    verdicts = v.verify_turn(turn())
+    verdicts = await v.verify_turn(turn())
     assert [x.claim_id for x in verdicts] == ["t5-c1", "t5-c2", "t5-c3"]
     assert [x.label for x in verdicts] == [
         VerdictLabel.SUPPORTED,
@@ -104,9 +105,10 @@ def test_one_verdict_per_claim_in_the_claims_order():
     assert [x.claim_id for x in verdicts] == [x.claim_id for x in v.last_claims]
 
 
-def test_the_opinion_is_never_checked_and_the_prediction_costs_nothing():
+@pytest.mark.asyncio
+async def test_the_opinion_is_never_checked_and_the_prediction_costs_nothing():
     v, agent_backend = verifier()
-    v.verify_turn(turn())
+    await v.verify_turn(turn())
     assert [x.kind for x in v.last_claims] == [
         ClaimKind.FACTUAL,
         ClaimKind.FACTUAL,
@@ -116,9 +118,10 @@ def test_the_opinion_is_never_checked_and_the_prediction_costs_nothing():
     assert v.last_runs[2].calls == []
 
 
-def test_the_traces_are_kept():
+@pytest.mark.asyncio
+async def test_the_traces_are_kept():
     v, _ = verifier()
-    v.verify_turn(turn())
+    await v.verify_turn(turn())
     lookups = [
         "ledger_lookup",
         "factcheck_lookup",
@@ -131,7 +134,8 @@ def test_the_traces_are_kept():
     assert [run.route for run in v.last_runs] == ["search", "search", "prediction"]
 
 
-def test_a_turn_without_claims_gives_no_verdicts():
+@pytest.mark.asyncio
+async def test_a_turn_without_claims_gives_no_verdicts():
     v, agent_backend = verifier(
         MockBackend(
             [
@@ -146,26 +150,32 @@ def test_a_turn_without_claims_gives_no_verdicts():
         ),
         agent_answers=[],
     )
-    assert v.verify_turn(turn("Honestly, nuclear fans are living in the past.")) == []
+    assert (
+        await v.verify_turn(turn("Honestly, nuclear fans are living in the past."))
+        == []
+    )
     assert agent_backend.calls == []
 
 
-def test_an_empty_turn_gives_no_verdicts():
+@pytest.mark.asyncio
+async def test_an_empty_turn_gives_no_verdicts():
     v, _ = verifier(MockBackend([]), agent_answers=[])
-    assert v.verify_turn(turn("   ")) == []
+    assert await v.verify_turn(turn("   ")) == []
 
 
-def test_ctx_is_accepted():
+@pytest.mark.asyncio
+async def test_ctx_is_accepted():
     v, _ = verifier()
-    assert len(v.verify_turn(turn(), ctx={"debate_id": "d1", "round": 3})) == 3
+    assert len(await v.verify_turn(turn(), ctx={"debate_id": "d1", "round": 3})) == 3
 
 
-def test_if_the_extractor_model_fails_the_baseline_claims_are_still_checked():
+@pytest.mark.asyncio
+async def test_if_the_extractor_model_fails_the_baseline_claims_are_still_checked():
     v, _ = verifier(
         FaultyBackend("timeout"),
         agent_answers=[tool(), verdict("supported", SHUTDOWN, SHUTDOWN_URL)],
     )
-    verdicts = v.verify_turn(
+    verdicts = await v.verify_turn(
         turn(
             "Germany shut down its last three nuclear reactors in April 2023. We "
             "should copy them."
@@ -175,9 +185,10 @@ def test_if_the_extractor_model_fails_the_baseline_claims_are_still_checked():
     assert [x.label for x in verdicts] == [VerdictLabel.SUPPORTED]
 
 
-def test_any_checker_fits():
+@pytest.mark.asyncio
+async def test_any_checker_fits():
     class AlwaysUnverifiable:
-        def check(self, claim: Claim) -> AgentRun:
+        async def check(self, claim: Claim) -> AgentRun:
             return AgentRun(
                 Verdict(
                     claim_id=claim.claim_id,
@@ -188,14 +199,17 @@ def test_any_checker_fits():
             )
 
     v = Verifier(LLMClaimExtractor(MockBackend([EXTRACTED])), AlwaysUnverifiable())
-    assert [x.label for x in v.verify_turn(turn())] == [VerdictLabel.UNVERIFIABLE] * 3
+    assert [x.label for x in await v.verify_turn(turn())] == [
+        VerdictLabel.UNVERIFIABLE
+    ] * 3
 
 
-def test_make_verifier_shares_one_model_between_extractor_and_agent():
+@pytest.mark.asyncio
+async def test_make_verifier_shares_one_model_between_extractor_and_agent():
     answers = iter([EXTRACTED, *AGENT_ANSWERS])
     backend = MockBackend(lambda messages: next(answers))
     v = make_verifier(backend, fake_toolbox(), max_calls=4, samples=1)
-    verdicts = v.verify_turn(turn())
+    verdicts = await v.verify_turn(turn())
     assert [x.label for x in verdicts][:2] == [
         VerdictLabel.SUPPORTED,
         VerdictLabel.REFUTED_MAJOR,

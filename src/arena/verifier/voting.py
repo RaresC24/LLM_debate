@@ -61,7 +61,7 @@ class SelfConsistency:
         self.think = think
         self.system_prompt = prompt or PROMPT_PATH.read_text(encoding="utf-8")
 
-    def vote(
+    async def vote(
         self, claim: Claim, evidence: list[Evidence], first: Verdict | None = None
     ) -> tuple[Verdict, list[VerdictLabel]] | None:
         """The voted verdict and every sample's label, or None if no sample could be
@@ -77,7 +77,7 @@ class SelfConsistency:
         ]
         for _ in range(self.samples - len(votes)):
             try:
-                answer = self.model.generate(
+                answer = await self.model.generate(
                     messages, temperature=self.temperature, think=self.think
                 )
             except StructuredOutputError as e:

@@ -177,10 +177,10 @@ class TurnVerifier(Protocol):
     last_claims: list[Claim]
     last_runs: list[AgentRun]
 
-    def verify_turn(self, turn: Turn) -> list[Verdict]: ...
+    async def verify_turn(self, turn: Turn) -> list[Verdict]: ...
 
 
-def evaluate(
+async def evaluate(
     verifier: TurnVerifier, debates: list[G3Debate], progress=None
 ) -> G3Report:
     """Run the verifier over every turn of every debate, and record what happened to
@@ -189,7 +189,7 @@ def evaluate(
     report, start = G3Report(), time.perf_counter()
     for debate in debates:
         for turn in debate.turn_objects():
-            verdicts = verifier.verify_turn(turn)
+            verdicts = await verifier.verify_turn(turn)
             claims, runs = verifier.last_claims, verifier.last_runs
             for gold in (g for g in debate.claims if g.turn_id == turn.turn_id):
                 i = match(gold.claim, claims)

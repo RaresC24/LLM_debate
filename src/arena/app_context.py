@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from functools import cached_property
-from typing import Self
+from typing import TYPE_CHECKING, Self
 
 from arena.config.logging import get_logger
 from arena.config.settings import AppSettings
@@ -15,6 +15,9 @@ from arena.rag.settings import RagSettings
 from arena.rag.store import EvidenceStore
 from arena.services.health import HealthService
 from arena.vector_store.vector_store import VectorStore
+
+if TYPE_CHECKING:
+    from arena.verifier.llm import LlmClientBackend
 
 logger = get_logger(__name__)
 
@@ -87,6 +90,18 @@ class AppContext:
         :return: A health service over this context's stores
         """
         return HealthService(self._app_settings.app, self._database, self._vector_store)
+
+    def build_verifier_backend(self, model_name: str) -> "LlmClientBackend":
+        """
+        Build the verifier's connection to one model, over the shared model client.
+
+        :param model_name: Model to ask, as the model server names it
+        :return: A chat backend for the verifier's agents
+        """
+        # imported here: the verifier loads LangGraph, which other commands don't need
+        from arena.verifier.llm import LlmClientBackend
+
+        return LlmClientBackend(self._llm_client, model_name)
 
     @property
     def http_client(self) -> HttpClient:

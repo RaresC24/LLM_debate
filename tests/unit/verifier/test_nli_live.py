@@ -37,15 +37,17 @@ def test_live_deberta_scores_a_paraphrase_as_entailment(scorer):
     )
 
 
-def test_live_nli_supports_what_the_local_evidence_says(scorer):
-    run = NLIBaseline(scorer, fake_toolbox()).check(
+@pytest.mark.asyncio
+async def test_live_nli_supports_what_the_local_evidence_says(scorer):
+    run = await NLIBaseline(scorer, fake_toolbox()).check(
         claim("Germany shut down its last three nuclear reactors in April 2023.")
     )
     assert run.verdict.label is VerdictLabel.SUPPORTED and run.verdict.confidence > 0.9
 
 
-def test_live_nli_refutes_with_the_web_passage(scorer):
-    run = NLIBaseline(scorer, fake_toolbox(local=[])).check(
+@pytest.mark.asyncio
+async def test_live_nli_refutes_with_the_web_passage(scorer):
+    run = await NLIBaseline(scorer, fake_toolbox(local=[])).check(
         claim("Germany's power-sector emissions rose in 2023.")
     )
     assert run.verdict.label is VerdictLabel.REFUTED_MAJOR
@@ -56,9 +58,10 @@ def test_live_nli_refutes_with_the_web_passage(scorer):
     ]
 
 
-def test_live_nli_does_not_refute_with_unrelated_passages(scorer):
+@pytest.mark.asyncio
+async def test_live_nli_does_not_refute_with_unrelated_passages(scorer):
     # the local passages are about France and the shutdown, not emissions
-    run = NLIBaseline(scorer, fake_toolbox()).check(
+    run = await NLIBaseline(scorer, fake_toolbox()).check(
         claim("Germany's power-sector emissions rose in 2023.")
     )
     assert run.verdict.label is VerdictLabel.UNVERIFIABLE

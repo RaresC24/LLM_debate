@@ -17,7 +17,7 @@ class ClaimExtractor(Protocol):
     """Anything with this method is a claim extractor: the regex baseline, the LLM
     one, a fake."""
 
-    def extract(self, turn: Turn) -> list[Claim]: ...
+    async def extract(self, turn: Turn) -> list[Claim]: ...
 
 
 class RawClaim(BaseModel):

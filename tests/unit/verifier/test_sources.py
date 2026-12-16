@@ -92,9 +92,10 @@ def agent(answers, **kw) -> tuple[ClaimAgent, MockBackend]:
     return ClaimAgent(backend, fake_toolbox(), **kw), backend
 
 
-def test_a_source_with_no_trace_even_on_the_web_is_refuted():
+@pytest.mark.asyncio
+async def test_a_source_with_no_trace_even_on_the_web_is_refuted():
     ag, _ = agent([tool(), verdict()])
-    run = ag.check(claim())
+    run = await ag.check(claim())
     assert (
         run.verdict.label is VerdictLabel.REFUTED_MAJOR
         and run.verdict.confidence == 1.0
@@ -108,16 +109,18 @@ def test_a_source_with_no_trace_even_on_the_web_is_refuted():
     assert run.calls[-1].args["query"] == f"a 2023 MIT study {MIT_CLAIM}"
 
 
-def test_a_source_that_exists_on_the_web_is_not_refuted():
+@pytest.mark.asyncio
+async def test_a_source_that_exists_on_the_web_is_not_refuted():
     text = "According to the IEA, Germany imports 40% of its gas from Norway."
     ag, _ = agent([tool(query="Germany gas imports Norway"), verdict()])
-    run = ag.check(claim(text, "the IEA"))
+    run = await ag.check(claim(text, "the IEA"))
     # the IEA exists, so the claim is left unverifiable rather than refuted
     assert run.verdict.label is VerdictLabel.UNVERIFIABLE
     assert run.calls[-1].tool == "web_search"
 
 
-def test_a_source_already_in_the_evidence_needs_no_search():
+@pytest.mark.asyncio
+async def test_a_source_already_in_the_evidence_needs_no_search():
     local = [LOCAL[1].model_copy(update={"title": "MIT energy brief"})]
     backend = MockBackend([tool(query="Germany nuclear reactors"), verdict()])
     agent_ = ClaimAgent(
@@ -128,19 +131,20 @@ def test_a_source_already_in_the_evidence_needs_no_search():
         use_ledger=False,
         use_factchecks=False,
     )
-    run = agent_.check(claim("A 2023 MIT study says Germany shut its reactors."))
+    run = await agent_.check(claim("A 2023 MIT study says Germany shut its reactors."))
     assert run.verdict.label is VerdictLabel.UNVERIFIABLE
     assert "web_search" not in [c.tool for c in run.calls]
 
 
-def test_the_rule_needs_an_unverifiable_verdict():
+@pytest.mark.asyncio
+async def test_the_rule_needs_an_unverifiable_verdict():
     ag, _ = agent(
         [
             tool(query="Germany nuclear reactors shut down"),
             verdict("supported", [LOCAL[1].quote]),
         ]
     )
-    run = ag.check(
+    run = await ag.check(
         claim(
             "A 2023 MIT study says Germany shut down its last three reactors.",
         )
@@ -149,13 +153,15 @@ def test_the_rule_needs_an_unverifiable_verdict():
     assert "web_search" not in [c.tool for c in run.calls]
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize("source", [None, "a recent study"])
-def test_the_rule_needs_a_specific_source(source):
+async def test_the_rule_needs_a_specific_source(source):
     ag, _ = agent([tool(), verdict()])
-    run = ag.check(claim(source=source))
+    run = await ag.check(claim(source=source))
     assert run.verdict.label is VerdictLabel.UNVERIFIABLE
 
 
-def test_the_rule_can_be_switched_off():
+@pytest.mark.asyncio
+async def test_the_rule_can_be_switched_off():
     ag, _ = agent([tool(), verdict()], check_sources=False)
-    assert ag.check(claim()).verdict.label is VerdictLabel.UNVERIFIABLE
+    assert (await ag.check(claim())).verdict.label is VerdictLabel.UNVERIFIABLE

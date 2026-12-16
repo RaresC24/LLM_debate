@@ -55,7 +55,7 @@ class Decomposer:
         self.think = think
         self.system_prompt = prompt or PROMPT_PATH.read_text(encoding="utf-8")
 
-    def split(self, claim: Claim) -> list[str]:
+    async def split(self, claim: Claim) -> list[str]:
         """The claim's parts, or just the claim if it is one fact, if the model
         fails, or if a part says something the claim doesn't (checked like the
         extractor's grounding)."""
@@ -63,7 +63,7 @@ class Decomposer:
             return [claim.text]
         user = f'Claim: "{claim.text}"\n{"/think" if self.think else "/no_think"}'
         try:
-            out = self.model.generate(
+            out = await self.model.generate(
                 [
                     {"role": "system", "content": self.system_prompt},
                     {"role": "user", "content": user},

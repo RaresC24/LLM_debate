@@ -89,7 +89,7 @@ class RegexClaimExtractor:
     def __init__(self, max_claims: int = MAX_CLAIMS):
         self.max_claims = max_claims
 
-    def extract(self, turn: Turn) -> list[Claim]:
+    async def extract(self, turn: Turn) -> list[Claim]:
         raw = []
         for sentence in split_sentences(turn.text):
             if len(sentence) < 3:

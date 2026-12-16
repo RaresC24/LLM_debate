@@ -56,6 +56,9 @@ class ChatCompletionRequestModel(BaseModel):
     seed: int | None = Field(
         default=None, description="Sampling seed, for an answer that can be repeated"
     )
+    reasoning_effort: str | None = Field(
+        default=None, description='How much to think first; "none" turns it off'
+    )
     response_format: LlmResponseFormatModel | None = Field(
         default=None, description="Shape the answer must have; unset for free text"
     )

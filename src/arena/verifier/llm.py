@@ -1,31 +1,30 @@
-"""How the verifier talks to a model: a chat backend, MockBackend and FaultyBackend
-for tests, and StructuredModel, which asks for JSON, validates it and retries with
-the error.
+"""How the verifier talks to a model: a chat backend over main's LlmClient,
+MockBackend and FaultyBackend for tests, and StructuredModel, which asks for JSON,
+validates it and retries with the error.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import re
 from collections.abc import Callable, Sequence
-from importlib import import_module
 from typing import Generic, Protocol, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
+from arena.exceptions.app_error_code import AppErrorCode
+from arena.exceptions.app_exception import AppException
+from arena.helper.llm_client import LlmClient
+from arena.models.llm import LlmMessageModel, LlmMessageRole
+
 Message = dict[str, str]
 T = TypeVar("T", bound=BaseModel)
-
-DEFAULT_SERVER = (
-    "http://localhost:11434/v1"  # Ollama; LM Studio is http://localhost:1234/v1
-)
 
 
 class ChatBackend(Protocol):
     """Anything that can answer a chat: a real model server or a test fake."""
 
-    def complete(
+    async def complete(
         self,
         messages: Sequence[Message],
         *,
@@ -38,61 +37,31 @@ class ChatBackend(Protocol):
         ...
 
 
-class OpenAIBackend:
-    """Talks to any OpenAI-compatible server. Ollama or LM Studio is only a URL
-    change."""
+class LlmClientBackend:
+    """A chat backend over main's LlmClient: one model on the model server (Ollama or
+    LM Studio, set by LLM__BASE_URL)."""
 
-    def __init__(
-        self,
-        model: str,
-        base_url: str | None = None,
-        timeout: float = 120.0,
-        max_tokens: int = 1024,
-        use_schema: bool = False,
-    ):
-        # use_schema=False: Ollama's schema-constrained mode made Qwen3 run away (empty
-        # answers until max_tokens). Prompt + validation + retry is more reliable. the
-        # openai package isn't one of main's dependencies: install it to use this
-        openai = import_module("openai")
+    def __init__(self, llm_client: LlmClient, model_name: str):
+        self.llm_client, self.model_name = llm_client, model_name
 
-        self.model, self.max_tokens, self.use_schema = model, max_tokens, use_schema
-        self.client = openai.OpenAI(
-            base_url=base_url or os.getenv("ARENA_MODEL_SERVER", DEFAULT_SERVER),
-            api_key=os.getenv("ARENA_MODEL_API_KEY", "not-needed"),
-            timeout=timeout,
-            max_retries=0,  # StructuredModel does the retrying
-        )
-
-    def complete(
+    async def complete(
         self, messages, *, temperature=0.0, json_schema=None, think=None
     ) -> str:
-        openai = import_module("openai")
-        kwargs = {}
-        if think is False:
+        # json_schema isn't sent: Ollama's schema-constrained mode made Qwen3 run away
+        # (empty answers until the token limit), so the prompt asks for the JSON and
+        # StructuredModel validates it.
+        llm_messages = [
+            LlmMessageModel(role=LlmMessageRole(m["role"]), content=m["content"])
+            for m in messages
+        ]
+        return await self.llm_client.complete(
+            self.model_name,
+            llm_messages,
+            temperature=temperature,
             # Ollama ignores Qwen3's "/no_think" and keeps thinking (into a hidden
-            # "reasoning" field) unless reasoning_effort is "none". Tested on Ollama
-            # 0.40.22.
-            kwargs["reasoning_effort"] = "none"
-        if json_schema is not None and self.use_schema:
-            kwargs["response_format"] = {
-                "type": "json_schema",
-                "json_schema": {"name": "output", "schema": json_schema},
-            }
-        try:
-            resp = self.client.chat.completions.create(
-                model=self.model,
-                messages=list(messages),
-                temperature=temperature,
-                max_tokens=self.max_tokens,
-                **kwargs,
-            )
-        except (
-            openai.APITimeoutError
-        ) as e:  # not a subclass of the built-in TimeoutError
-            raise TimeoutError(str(e)) from e
-        except openai.APIConnectionError as e:
-            raise ConnectionError(f"model server unreachable: {e}") from e
-        return resp.choices[0].message.content or ""
+            # "reasoning" field) unless reasoning_effort is "none" (Ollama 0.40.22)
+            reasoning_effort="none" if think is False else None,
+        )
 
 
 class MockBackend:
@@ -103,7 +72,7 @@ class MockBackend:
         self.calls: list[list[Message]] = []
         self.options: list[dict] = []  # temperature and think, per call
 
-    def complete(
+    async def complete(
         self, messages, *, temperature=0.0, json_schema=None, think=None
     ) -> str:
         self.calls.append(list(messages))
@@ -116,27 +85,35 @@ class MockBackend:
 
 
 class FaultyBackend:
-    """Fails in a chosen way for the first `failures` calls, then answers with
-    `then`."""
+    """Fails the way LlmClient does, for the first `failures` calls, then answers with
+    `then`. MODES are failures the verifier rides out; bad_model, a wrong model name,
+    is a mistake in the settings and must stay loud."""
 
-    MODES = ("bad_json", "wrong_schema", "timeout", "unreachable", "empty")
+    MODES = ("bad_json", "wrong_schema", "timeout", "unreachable", "empty", "no_text")
+    LOUD_MODES = ("bad_model",)
 
     def __init__(self, mode: str, failures: int = 10**9, then: str | None = None):
-        if mode not in self.MODES:
-            raise ValueError(f"mode must be one of {self.MODES}")
+        if mode not in self.MODES + self.LOUD_MODES:
+            raise ValueError(f"mode must be one of {self.MODES + self.LOUD_MODES}")
         self.mode, self.failures, self.then = mode, failures, then
         self.calls = 0
 
-    def complete(
+    async def complete(
         self, messages, *, temperature=0.0, json_schema=None, think=None
     ) -> str:
         self.calls += 1
         if self.calls > self.failures and self.then is not None:
             return self.then
-        if self.mode == "timeout":
-            raise TimeoutError("FaultyBackend: simulated timeout")
+        if self.mode == "timeout":  # read timeouts, after the HTTP client's retries
+            raise AppException(AppErrorCode.EXTERNAL_REQUEST_FAILED)
         if self.mode == "unreachable":
-            raise ConnectionError("FaultyBackend: simulated unreachable server")
+            raise AppException(AppErrorCode.EXTERNAL_SERVICE_UNREACHABLE)
+        if self.mode == "no_text":  # the server answered, but with no text
+            raise AppException(AppErrorCode.LLM_OUTPUT_INVALID)
+        if self.mode == "bad_model":  # Ollama answers 404 for a model it doesn't have
+            raise AppException(
+                AppErrorCode.EXTERNAL_REQUEST_FAILED, details=[{"status_code": 404}]
+            )
         return {
             "bad_json": '{"claims": [ {"text": "unterminated',
             "wrong_schema": '{"items": 42}',
@@ -165,6 +142,23 @@ def extract_json(text: str) -> str:
     return text[start : end + 1]
 
 
+def rides_out(error: AppException) -> bool:
+    """Whether the verifier carries on without the model (the extractor falls back to
+    the regex baseline, the agent says unverifiable) rather than stopping: the model
+    server is down, timed out or failed on its side, or gave an unusable answer. A 4xx
+    answer (a wrong model name) or a refused key is a mistake in the settings, and
+    should be seen."""
+    if error.error_code in (
+        AppErrorCode.EXTERNAL_SERVICE_UNREACHABLE,
+        AppErrorCode.LLM_OUTPUT_INVALID,
+    ):
+        return True
+    if error.error_code is AppErrorCode.EXTERNAL_REQUEST_FAILED:
+        statuses = [d.get("status_code") for d in error.details or []]
+        return not any(isinstance(s, int) and 400 <= s < 500 for s in statuses)
+    return False
+
+
 class StructuredModel(Generic[T]):
     """Asks for JSON matching `schema`, validates it, and retries with the error on
     failure. Never hands raw model text to the caller."""
@@ -179,7 +173,7 @@ class StructuredModel(Generic[T]):
         self.backend, self.schema = backend, schema
         self.max_retries, self.send_schema = max_retries, send_schema
 
-    def generate(
+    async def generate(
         self,
         messages: Sequence[Message],
         temperature: float = 0.0,
@@ -190,12 +184,16 @@ class StructuredModel(Generic[T]):
         last_err: Exception | None = None
         for _ in range(self.max_retries + 1):
             try:
-                raw = self.backend.complete(
+                raw = await self.backend.complete(
                     msgs, temperature=temperature, json_schema=js, think=think
                 )
-            except (TimeoutError, ConnectionError) as e:
+            except AppException as e:
+                if not rides_out(e):
+                    raise
                 last_err = e
-                continue
+                if e.error_code is AppErrorCode.LLM_OUTPUT_INVALID:
+                    continue  # no text: asking again may get one
+                break  # the server is down or keeps failing: it was already retried
             try:
                 return self.schema.model_validate(json.loads(extract_json(raw)))
             except (

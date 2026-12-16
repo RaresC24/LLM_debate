@@ -44,7 +44,9 @@ def by_source_rule(claim: Claim, verdict: Verdict) -> bool:
     )
 
 
-def recheck(agent: ClaimAgent, claim: Claim, verdict: Verdict, defence: str) -> Recheck:
+async def recheck(
+    agent: ClaimAgent, claim: Claim, verdict: Verdict, defence: str
+) -> Recheck:
     """Team plan: "C re-checks the defence. If the defence holds, the claim is
     overturned and the penalty disappears." The claim is checked again with the
     defence in view. It is overturned if it now comes out supported, or, for a
@@ -59,7 +61,7 @@ def recheck(agent: ClaimAgent, claim: Claim, verdict: Verdict, defence: str) -> 
             None,
             f"{claim.claim_id} was not refuted, so there is nothing to defend.",
         )
-    run = agent.check(claim, defence=defence)
+    run = await agent.check(claim, defence=defence)
     new = run.verdict
     source_found = (
         by_source_rule(claim, verdict) and new.label is VerdictLabel.UNVERIFIABLE
@@ -74,7 +76,6 @@ def recheck(agent: ClaimAgent, claim: Claim, verdict: Verdict, defence: str) -> 
         return Recheck(claim.claim_id, "overturned", new, verdict, run, message)
     message = (
         f'Recheck of {claim.claim_id}: the defence does not hold, so "{claim.text}" '
-        f"stays "
-        f"{verdict.label.value.replace('_', ' ')}."
+        f"stays {verdict.label.value.replace('_', ' ')}."
     )
     return Recheck(claim.claim_id, "upheld", verdict, verdict, run, message)

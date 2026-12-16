@@ -81,8 +81,9 @@ def test_has_proper_noun(sentence, expected):
     assert has_proper_noun(sentence) is expected
 
 
-def test_end_to_end():
-    claims = RegexClaimExtractor().extract(
+@pytest.mark.asyncio
+async def test_end_to_end():
+    claims = await RegexClaimExtractor().extract(
         turn(
             "Honestly, this is absurd. France gets 70% of its electricity from "
             "nuclear. "
@@ -98,5 +99,6 @@ def test_end_to_end():
     assert [c.claim_id for c in claims] == ["t1-c1", "t1-c2", "t1-c3"]
 
 
-def test_empty_turn_gives_no_claims():
-    assert RegexClaimExtractor().extract(turn("   ")) == []
+@pytest.mark.asyncio
+async def test_empty_turn_gives_no_claims():
+    assert await RegexClaimExtractor().extract(turn("   ")) == []

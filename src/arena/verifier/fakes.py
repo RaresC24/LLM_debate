@@ -35,8 +35,7 @@ LOCAL = [
     ),
     Evidence(
         quote="The cost of electricity from solar panels fell by about 85% between "
-        "2010 "
-        "and 2020.",
+        "2010 and 2020.",
         url="https://example.org/evidence/solar-costs",
         title="Renewable costs 2020",
         published=date(2021, 6, 1),
@@ -59,16 +58,14 @@ PAGES = [
         text="Germany's power-sector emissions fell in 2023 to their lowest level in "
         "decades, "
         "as coal use dropped. Electricity demand also fell, and renewables supplied "
-        "more "
-        "than half of the power used. Analysts expect a smaller fall in 2024.",
+        "more than half of the power used. Analysts expect a smaller fall in 2024.",
     ),
     Page(
         url="https://example.org/evidence/wind-permits",
         title="Wind farm permits in Europe",
         published=date(2024, 5, 2),
         text="Permits for new onshore wind farms in Germany took more than four years "
-        "on "
-        "average in 2023. New rules aim to cut the wait to two years.",
+        "on average in 2023. New rules aim to cut the wait to two years.",
     ),
     Page(
         url="https://example.org/evidence/iea-outlook-2023",
@@ -258,8 +255,7 @@ def fake_toolbox(
         Tool(
             "web_search",
             "Search the web when the local evidence is not enough. Returns leads "
-            "(title, URL, "
-            "snippet), not quotable evidence.",
+            "(title, URL, snippet), not quotable evidence.",
             SearchArgs,
             lambda query, k: web_search(pages, query, k),
         ),

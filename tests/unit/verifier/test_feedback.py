@@ -11,8 +11,7 @@ TURN = Turn(
 )
 EMISSIONS = (
     "Germany's power-sector emissions fell in 2023 to their lowest level in decades, "
-    "as "
-    "coal use dropped."
+    "as coal use dropped."
 )
 URL = "https://example.org/evidence/germany-emissions-2023"
 

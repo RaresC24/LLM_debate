@@ -123,7 +123,7 @@ class ScriptedVerifier:
         self.debate, self.labels, self.drop = debate, labels, drop
         self.last_claims, self.last_runs = [], []
 
-    def verify_turn(self, turn: Turn) -> list[Verdict]:
+    async def verify_turn(self, turn: Turn) -> list[Verdict]:
         gold = [
             c
             for c in self.debate.claims
@@ -144,7 +144,8 @@ class ScriptedVerifier:
         return [r.verdict for r in self.last_runs]
 
 
-def test_the_metrics():
+@pytest.mark.asyncio
+async def test_the_metrics():
     debate = DEBATES[0]
     labels = {c.id: VerdictLabel.REFUTED_MAJOR for c in debate.claims}
     true_id = next(c.id for c in debate.claims if not c.planted)
@@ -152,7 +153,7 @@ def test_the_metrics():
     labels[true_id] = VerdictLabel.SUPPORTED
     labels[slightly] = VerdictLabel.UNVERIFIABLE  # one miss
     missed = next(c.id for c in debate.claims if c.type == "wrong_date")
-    report = evaluate(ScriptedVerifier(debate, labels, drop={missed}), [debate])
+    report = await evaluate(ScriptedVerifier(debate, labels, drop={missed}), [debate])
     m = report.metrics()
     assert m["planted"] == 5 and m["true"] == 1
     assert m["detection_recall"] == 0.6  # 3 of 5
