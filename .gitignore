@@ -17,4 +17,9 @@ var/
 .idea/
 .vscode/
 .DS_Store
-runs/
+
+# Local verifier datasets and training outputs
+/data/averitec/
+/runs/
+/arena/data/averitec/
+/arena/runs/

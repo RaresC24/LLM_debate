@@ -1,6 +1,10 @@
+import os
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
-from typing import Self
+from datetime import UTC, datetime
+from functools import cached_property
+from pathlib import Path
+from typing import TYPE_CHECKING, Self
 
 from arena.config.logging import get_logger
 from arena.config.settings import AppSettings
@@ -19,8 +23,34 @@ from arena.debate.models import MemoryKind
 from arena.debate.players import Player
 from arena.helper.http_client import HttpClient
 from arena.helper.llm_client import LlmClient
+from arena.helper.telemetry import TraceRecorder
+from arena.models.safety import GuardrailBackend
+from arena.rag.embeddings import LocalEmbedder, LocalReranker
+from arena.rag.ingest import Ingestion
+from arena.rag.retrieve import Retrieval
+from arena.rag.settings import RagSettings
+from arena.rag.store import EvidenceStore
+from arena.services.access_policy import AccessPolicy
+from arena.services.audit_log import AuditLogService
+from arena.services.guardrail import (
+    DetoxifyToxicityClassifier,
+    FakeToxicityClassifier,
+    GuardModelToxicityClassifier,
+    GuardrailService,
+    ToxicityClassifier,
+)
 from arena.services.health import HealthService
+from arena.services.ledger import LedgerService
+from arena.services.source_log import SourceLog
+from arena.services.transcript import FakeTranscriptReader, TranscriptReader
+from arena.services.write_token import WriteTokenService
 from arena.vector_store.vector_store import VectorStore
+
+if TYPE_CHECKING:
+    from arena.verifier.llm import LlmClientBackend
+    from arena.verifier.settings import VerifierSettings
+    from arena.verifier.tools import ToolBox
+    from arena.verifier.verifier import Verifier
 
 logger = get_logger(__name__)
 
@@ -42,6 +72,8 @@ class AppContext:
         vector_store: VectorStore,
         http_client: HttpClient,
         llm_client: LlmClient,
+        toxicity_classifier: ToxicityClassifier,
+        trace_recorder: TraceRecorder,
     ) -> None:
         """
         :param app_settings: Settings the services are built with
@@ -49,12 +81,19 @@ class AppContext:
         :param vector_store: The Qdrant connection
         :param http_client: The one outbound HTTP client
         :param llm_client: The one model client
+        :param toxicity_classifier: The guardrail's classifier, kept for its model
+        :param trace_recorder: Where tool, resource and model calls are traced
         """
         self._app_settings = app_settings
         self._database = database
         self._vector_store = vector_store
         self._http_client = http_client
         self._llm_client = llm_client
+        # A fake until the orchestrator's transcripts are merged.
+        self._transcript_reader: TranscriptReader = FakeTranscriptReader()
+        self._toxicity_classifier = toxicity_classifier
+        self._source_log = SourceLog()
+        self._trace_recorder = trace_recorder
 
     @classmethod
     @asynccontextmanager
@@ -76,15 +115,40 @@ class AppContext:
             exit_stack.push_async_callback(vector_store.close)
             http_client = HttpClient(app_settings.http_client)
             exit_stack.push_async_callback(http_client.close)
-            llm_client = LlmClient(app_settings.llm, http_client)
+            trace_recorder = TraceRecorder(cls._build_trace_path(app_settings))
+            exit_stack.callback(trace_recorder.close)
+            llm_client = LlmClient(app_settings.llm, http_client, trace_recorder)
             logger.info(
                 "Started {} {} in {} environment",
                 app_settings.app.name,
                 app_settings.app.version,
                 app_settings.environment.value,
             )
-            yield cls(app_settings, database, vector_store, http_client, llm_client)
+            yield cls(
+                app_settings,
+                database,
+                vector_store,
+                http_client,
+                llm_client,
+                cls._build_toxicity_classifier(app_settings, llm_client),
+                trace_recorder,
+            )
             logger.info("Shutting down {}", app_settings.app.name)
+
+    @property
+    def trace_recorder(self) -> TraceRecorder:
+        """Where tool, resource and model calls are traced."""
+        return self._trace_recorder
+
+    @property
+    def source_log(self) -> SourceLog:
+        """Every source the verifier received, per debate, to check its quotes."""
+        return self._source_log
+
+    @property
+    def transcript_reader(self) -> TranscriptReader:
+        """Where the debate transcripts come from, for the MCP resources."""
+        return self._transcript_reader
 
     def build_health_service(self) -> HealthService:
         """
@@ -92,7 +156,161 @@ class AppContext:
 
         :return: A health service over this context's stores
         """
-        return HealthService(self._app_settings.app, self._database, self._vector_store)
+        return HealthService(
+            self._app_settings.app,
+            self._database,
+            self._vector_store,
+            self._llm_client,
+            self._app_settings.llm.base_url,
+        )
+
+    def build_ledger_service(self) -> LedgerService:
+        """
+        Build the service that reads and writes the claim ledger.
+
+        :return: A ledger service over this context's database
+        """
+        return LedgerService(self._database)
+
+    def build_access_policy(self) -> AccessPolicy:
+        """
+        Build the policy that says which role may call which tool.
+
+        :return: The policy for this context's settings
+        """
+        return AccessPolicy(self._app_settings.policy.grounded_debaters)
+
+    def build_write_token_service(self) -> WriteTokenService:
+        """
+        Build the service that signs and checks write tokens.
+
+        :return: A write-token service with this context's secret
+        """
+        return WriteTokenService(
+            self._app_settings.policy.write_token_secret,
+            self._app_settings.policy.write_token_ttl_seconds,
+        )
+
+    def build_audit_log_service(self) -> AuditLogService:
+        """
+        Build the service that appends to the audit log.
+
+        :return: An audit log service over this context's database
+        """
+        return AuditLogService(self._database)
+
+    def build_guardrail_service(self) -> GuardrailService:
+        """
+        Build the service that checks each turn for toxicity.
+
+        :return: A guardrail service over the configured classifier
+        """
+        return GuardrailService(
+            self._toxicity_classifier,
+            self._app_settings.guardrail.backend,
+            self._app_settings.guardrail.conduct_penalty_points,
+        )
+
+    @staticmethod
+    def _build_trace_path(app_settings: AppSettings) -> Path | None:
+        """One trace file per process, named by its start time; None when off."""
+        if not app_settings.telemetry.enabled:
+            return None
+        started_at = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+        return (
+            Path(app_settings.telemetry.trace_directory)
+            / f"trace-{started_at}-{os.getpid()}.jsonl"
+        )
+
+    @staticmethod
+    def _build_toxicity_classifier(
+        app_settings: AppSettings, llm_client: LlmClient
+    ) -> ToxicityClassifier:
+        """Build the configured classifier; Detoxify loads its model on first use."""
+        guardrail_settings = app_settings.guardrail
+        if guardrail_settings.backend is GuardrailBackend.DETOXIFY:
+            return DetoxifyToxicityClassifier(guardrail_settings.detoxify_threshold)
+        if guardrail_settings.backend is GuardrailBackend.GUARD_MODEL:
+            return GuardModelToxicityClassifier(
+                llm_client, guardrail_settings.guard_model
+            )
+        return FakeToxicityClassifier()
+
+    def build_verifier_backend(self, model_name: str) -> "LlmClientBackend":
+        """
+        Build the verifier's connection to one model, over the shared model client.
+
+        :param model_name: Model to ask, as the model server names it
+        :return: A chat backend for the verifier's agents
+        """
+        # imported here: the verifier loads LangGraph, which other commands don't need
+        from arena.verifier.llm import LlmClientBackend
+
+        return LlmClientBackend(self._llm_client, model_name)
+
+    def build_verifier(self, tools: "ToolBox") -> "Verifier":
+        """
+        Build verifier C with the verifier settings: the LLM claim extractor, then the
+        agent for each claim.
+
+        :param tools: The tools the agent may call: the MCP server's, opened with
+            `arena.verifier.mcp_tools.open_mcp_tools`, or test fakes
+        :return: The verifier
+        """
+        from arena.verifier.verifier import make_verifier
+
+        settings = self.verifier_settings
+        return make_verifier(
+            self.build_verifier_backend(settings.model),
+            tools,
+            think=settings.think,
+            max_calls=settings.max_tool_calls,
+            samples=settings.samples,
+        )
+
+    @property
+    def verifier_settings(self) -> "VerifierSettings":
+        """The verifier's model and limits."""
+        return self._app_settings.verifier
+
+    @property
+    def http_client(self) -> HttpClient:
+        """The shared HTTP client for integrations that read external sources."""
+        return self._http_client
+
+    @property
+    def rag_settings(self) -> RagSettings:
+        """The active retrieval and indexing profile."""
+        return self._app_settings.rag
+
+    @cached_property
+    def rag_store(self) -> EvidenceStore:
+        """RAG collections built over the open Qdrant connection."""
+        return EvidenceStore(
+            self._vector_store.qdrant_client,
+            self.rag_settings,
+            embedded=self._app_settings.vector_store.local_path is not None,
+        )
+
+    @cached_property
+    def _rag_embedder(self) -> LocalEmbedder:
+        return LocalEmbedder(self.rag_settings)
+
+    @cached_property
+    def rag_ingestion(self) -> Ingestion:
+        """Share the embedding cache and collection checks with retrieval."""
+        return Ingestion(self.rag_store, self._rag_embedder, self.rag_settings)
+
+    @cached_property
+    def rag_retrieval(self) -> Retrieval:
+        """Build the retrieval service without loading model weights at startup."""
+        return Retrieval(
+            self.rag_store,
+            self._rag_embedder,
+            LocalReranker(self.rag_settings),
+            self._llm_client,
+            self.rag_settings,
+        )
 
     def build_debate_memory(self, memory_kind: MemoryKind) -> MemoryStrategy:
         """

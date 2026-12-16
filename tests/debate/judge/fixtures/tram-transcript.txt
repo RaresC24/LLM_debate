@@ -1,0 +1,5 @@
+Motion: The city should expand its tram network.
+Speaker A: Three tram stops opened in 2024. The city can expand the network quickly and connect two underserved neighborhoods.
+Speaker B: Improving bus service would connect those neighborhoods sooner and at a lower cost.
+Speaker A: Dedicated tram tracks would avoid traffic delays during rush hour.
+Speaker B: Dedicated bus lanes could avoid those same delays without the cost of building tracks.
