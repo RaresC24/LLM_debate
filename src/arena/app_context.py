@@ -13,13 +13,15 @@ from arena.debate.checkers import (
     FakeFactChecker,
     FakeInsultChecker,
     FakeJudge,
-    NoFactChecker,
-    NoInsultChecker,
-    NoJudge,
 )
-from arena.debate.host import DebateHost
+from arena.debate.connections import (
+    GuardrailInsultChecker,
+    RubricJudge,
+    VerifierFactChecker,
+)
+from arena.debate.host import DebateHost, DebatePlayer
 from arena.debate.memory import MemoryStrategy, SummaryMemory, TrimmingMemory
-from arena.debate.models import MemoryKind
+from arena.debate.models import MemoryKind, Side
 from arena.debate.players import Player
 from arena.helper.http_client import HttpClient
 from arena.helper.llm_client import LlmClient
@@ -44,6 +46,8 @@ from arena.services.ledger import LedgerService
 from arena.services.source_log import SourceLog
 from arena.services.transcript import FakeTranscriptReader, TranscriptReader
 from arena.services.write_token import WriteTokenService
+from arena.tuning.constants import DEFAULT_JUDGE_MODEL, JUDGE_MODEL_ENV
+from arena.tuning.verifier_client import default_base_url
 from arena.vector_store.vector_store import VectorStore
 
 if TYPE_CHECKING:
@@ -323,28 +327,55 @@ class AppContext:
             return TrimmingMemory()
         return SummaryMemory(self._llm_client, self._app_settings.debate.model_name)
 
+    @asynccontextmanager
+    async def open_verifier(self) -> AsyncIterator["Verifier"]:
+        """
+        Open verifier C with the debate-tools server's search tools, and close the
+        tools on exit.
+
+        :return: The verifier
+        """
+        from arena.verifier.mcp_tools import open_mcp_tools
+
+        method = self.verifier_settings.retrieval_method
+        async with open_mcp_tools(self, method) as tools:
+            yield self.build_verifier(tools)
+
     def build_debate_host(
         self, use_fakes: bool, memory_kind: MemoryKind = MemoryKind.SUMMARY
     ) -> DebateHost:
         """
-        Build the host that runs a debate. The real fact-checker, insult check and
-        judge are plugged in here.
+        Build the host that runs a debate, with P4's fact-checker, P3's insult check
+        and P6's judge.
 
-        :param use_fakes: Use made-up verdicts and scores, only for testing; without
-            them nothing is checked and nobody wins
+        :param use_fakes: Use made-up verdicts and scores instead, only for testing
         :param memory_kind: What the players remember of the debate
         :return: A host that uses this context's model client
         """
         debate_settings = self._app_settings.debate
         model_name = debate_settings.model_name
+        players: dict[Side, DebatePlayer] = {
+            "PRO": Player("PRO", self._llm_client, model_name),
+            "CON": Player("CON", self._llm_client, model_name),
+        }
+        memory = self.build_debate_memory(memory_kind)
+        if use_fakes:
+            return DebateHost(
+                players=players,
+                memory=memory,
+                fact_checker=FakeFactChecker(),
+                insult_checker=FakeInsultChecker(),
+                judge=FakeJudge(),
+                save_file=debate_settings.save_file,
+            )
         return DebateHost(
-            players={
-                "PRO": Player("PRO", self._llm_client, model_name),
-                "CON": Player("CON", self._llm_client, model_name),
-            },
-            memory=self.build_debate_memory(memory_kind),
-            fact_checker=FakeFactChecker() if use_fakes else NoFactChecker(),
-            insult_checker=FakeInsultChecker() if use_fakes else NoInsultChecker(),
-            judge=FakeJudge() if use_fakes else NoJudge(),
+            players=players,
+            memory=memory,
+            fact_checker=VerifierFactChecker(self.open_verifier),
+            insult_checker=GuardrailInsultChecker(self.build_guardrail_service()),
+            # The same model and server P6's own judge command uses.
+            judge=RubricJudge(
+                os.getenv(JUDGE_MODEL_ENV) or DEFAULT_JUDGE_MODEL, default_base_url()
+            ),
             save_file=debate_settings.save_file,
         )
