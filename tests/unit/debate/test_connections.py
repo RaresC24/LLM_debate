@@ -234,7 +234,7 @@ class TestBuildDebateHost:
     async def test_the_host_gets_the_real_parts_unless_fakes_are_asked(
         self, use_fakes: bool, class_names: tuple[type, type, type]
     ) -> None:
-        app_context = AppContext(AppSettings(), *(MagicMock() for _ in range(6)))
+        app_context = AppContext(AppSettings(), *(MagicMock() for _ in range(11)))
 
         host = app_context.build_debate_host(use_fakes=use_fakes)
 

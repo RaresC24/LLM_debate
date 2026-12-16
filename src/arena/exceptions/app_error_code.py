@@ -32,6 +32,14 @@ class AppErrorCode(Enum):
         10004,
         "The model's answer doesn't have the expected shape.",
     )
+    DATA_FILE_WRITE_FAILED = (
+        10005,
+        "A data file couldn't be written.",
+    )
+    DATA_FILE_UNREADABLE = (
+        10006,
+        "A data file couldn't be read or has a line of the wrong shape.",
+    )
 
     # 11000 database
     DATABASE_UNAVAILABLE = (
@@ -123,6 +131,58 @@ class AppErrorCode(Enum):
     RESOURCE_NOT_ALLOWED = (
         18003,
         "This role may not read this resource.",
+    )
+
+    # 19000 web
+    SEARCH_PROVIDER_REQUEST_FAILED = (
+        19000,
+        "The search provider couldn't complete the search.",
+    )
+    PAGE_URL_NOT_ALLOWED = (
+        19001,
+        "The page's address may not be fetched.",
+    )
+    PAGE_BLOCKED_BY_ROBOTS = (
+        19002,
+        "The site's robots.txt doesn't allow fetching this page.",
+    )
+    PAGE_CONTENT_UNSUPPORTED = (
+        19003,
+        "The page is neither HTML nor PDF, or is too large.",
+    )
+    PAGE_TEXT_NOT_FOUND = (
+        19004,
+        "No readable text was found on the page.",
+    )
+    WEB_CACHE_MISS_IN_FROZEN_MODE = (
+        19005,
+        "Frozen mode is on and the web cache has no answer for this request.",
+    )
+    RESEARCH_EVIDENCE_NOT_FOUND = (
+        19006,
+        "The research couldn't read any page for the motion.",
+    )
+    SEARCH_PROVIDER_NOT_CONFIGURED = (
+        19007,
+        "The search provider has no API key in the settings.",
+    )
+    FACT_CHECK_API_NOT_CONFIGURED = (
+        19008,
+        "The Google Fact Check Tools API has no key in the settings.",
+    )
+    FACT_CHECK_API_REQUEST_FAILED = (
+        19009,
+        "The Google Fact Check Tools API couldn't complete the search.",
+    )
+    RESEARCH_COVERAGE_EVIDENCE_NOT_FOUND = (
+        19010,
+        "The evidence store has no evidence for any motion of golden set G5.",
+    )
+
+    # 20000 debate
+    MOTION_DATASET_INVALID = (
+        20000,
+        "A motion dataset file is missing or unreadable, or has a bad header or row.",
     )
 
     def __init__(self, code: int, message: str) -> None:

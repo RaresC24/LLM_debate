@@ -22,8 +22,6 @@ HTTP_RETRY_BACKOFF_SECONDS = 2.0
 HTTP_UNREACHABLE_ERRORS = (httpx.ConnectError, httpx.ConnectTimeout)
 # InvalidURL (e.g. a misconfigured base URL) is not an HTTPError.
 HTTP_REQUEST_ERRORS = (httpx.HTTPError, httpx.InvalidURL)
-# Enough of an error body to see why a request failed, without logging a document.
-HTTP_ERROR_BODY_LOG_LENGTH = 500
 
 
 class HttpClient:
@@ -150,13 +148,15 @@ class HttpClient:
         for attempt in range(1, attempts):
             try:
                 response = await self._client.send(build_request())
-            except httpx.TimeoutException:
-                logger.exception(
-                    "Request {} {} timed out, attempt {} of {}",
+            except httpx.TimeoutException as error:
+                # The library's traceback adds nothing to the error's type and text.
+                logger.warning(
+                    "Request {} {} timed out, attempt {} of {}: {!r}",
                     http_method.value,
                     url,
                     attempt,
                     attempts,
+                    error,
                 )
             else:
                 if not self._is_retryable_status(response):
@@ -211,7 +211,8 @@ class HttpClient:
         :raises AppException: EXTERNAL_SERVICE_UNREACHABLE when no connection could
             be made; EXTERNAL_REQUEST_FAILED otherwise
         """
-        logger.exception("Request {} {} failed", http_method.value, url)
+        # The library's traceback adds nothing to the error's type and text.
+        logger.error("Request {} {} failed: {!r}", http_method.value, url, error)
         error_code = (
             AppErrorCode.EXTERNAL_SERVICE_UNREACHABLE
             if isinstance(error, HTTP_UNREACHABLE_ERRORS)
@@ -237,11 +238,11 @@ class HttpClient:
         if response.is_success or response.status_code in accepted_status_codes:
             return
         logger.error(
-            "Request {} {} answered {}: {}",
+            "Request {} {} answered {} with {} bytes",
             http_method.value,
             url,
             response.status_code,
-            response.text[:HTTP_ERROR_BODY_LOG_LENGTH],
+            len(response.content),
         )
         error_code = (
             AppErrorCode.EXTERNAL_REQUEST_UNAUTHORIZED

@@ -7,7 +7,8 @@ APP := uv run python -m arena.main
 
 .PHONY: help sync format format-check lint lint-fix typecheck test check \
 	qdrant-up qdrant-down migrate downgrade-one downgrade-all health mcp-server \
-	mcp-server-http telemetry-report debate demo
+	mcp-server-http telemetry-report debate demo research harvest-fact-checks load-motions \
+	measure-research-coverage
 
 # $(info) prints through make itself, so help needs no grep or awk; `cd .` is a no-op
 # both cmd and sh run as a builtin, so make has a command and prints nothing more.
@@ -31,6 +32,10 @@ help:
 	$(info make telemetry-report  sum the traces into latency, error, token and cost tables)
 	$(info make debate         run one debate and print it)
 	$(info make demo           open the debate demo page)
+	$(info make research MOTION="..."  write PRO and CON evidence on a motion to data/research/)
+	$(info make harvest-fact-checks QUERY="..."  merge the Fact Check API's fact checks into data/factchecks.jsonl)
+	$(info make load-motions   write data/motions.jsonl and golden set G5 from the datasets in data/raw/)
+	$(info make measure-research-coverage  measure how many G5 key points the ingested research covers)
 	@cd .
 
 sync:
@@ -91,3 +96,19 @@ debate:
 
 demo:
 	uv run streamlit run app/demo.py
+
+# Asks the model server and searches the web: a real run.
+research:
+	$(APP) research --motion "$(MOTION)"
+
+# Calls the Google Fact Check Tools API: a real run.
+harvest-fact-checks:
+	$(APP) harvest-fact-checks --query "$(QUERY)"
+
+# Reads the datasets downloaded to data/raw/; no network.
+load-motions:
+	$(APP) load-motions
+
+# Searches the evidence store and asks the model server: a real run.
+measure-research-coverage:
+	uv run --extra rag python -m arena.main measure-research-coverage

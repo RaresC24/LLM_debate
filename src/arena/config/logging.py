@@ -25,7 +25,8 @@ LOG_MISSING_TRACE_ID = "-"
 LOG_LOGURU_LEVEL_NAMES = frozenset(
     {"TRACE", "DEBUG", "INFO", "SUCCESS", "WARNING", "ERROR", "CRITICAL"}
 )
-LOG_QUIET_STDLIB_LOGGERS = ("sqlalchemy.engine", "httpx")
+# Libraries that log every request or connection step at INFO.
+LOG_QUIET_STDLIB_LOGGERS = ("sqlalchemy.engine", "httpx", "httpx2", "mcp", "primp")
 
 
 class _InterceptHandler(logging.Handler):

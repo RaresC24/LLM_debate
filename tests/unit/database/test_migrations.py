@@ -5,7 +5,13 @@ from sqlalchemy.exc import IntegrityError
 from arena.database.database import Database
 from tests.unit.conftest import downgrade_to_base
 
-MIGRATED_TABLES = {"ledger_entries", "ledger_revisions", "audit_log"}
+MIGRATED_TABLES = {
+    "ledger_entries",
+    "ledger_revisions",
+    "audit_log",
+    "web_searches",
+    "web_pages",
+}
 
 
 async def list_tables(database: Database) -> set[str]:

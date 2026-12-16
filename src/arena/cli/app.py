@@ -14,9 +14,13 @@ from arena.cli.telemetry_report import TelemetryReportCommand
 from arena.cli.verifier import VerifierCommand
 from arena.config.logging import get_logger, setup_logging
 from arena.config.settings import AppSettings, get_settings
+from arena.debate.cli.motion import LoadMotionsCommand
 from arena.exceptions.app_error_code import AppErrorCode
 from arena.exceptions.app_exception import AppException
 from arena.helper.request_context import RequestContext
+from arena.web.cli.fact_check import HarvestFactChecksCommand
+from arena.web.cli.research import ResearchCommand
+from arena.web.cli.research_coverage import MeasureResearchCoverageCommand
 
 logger = get_logger(__name__)
 
@@ -95,6 +99,10 @@ class CommandLineApp:
         return [
             HealthCommand(),
             McpServerCommand(),
+            ResearchCommand(),
+            HarvestFactChecksCommand(),
+            LoadMotionsCommand(),
+            MeasureResearchCoverageCommand(),
             RagCommand(),
             TelemetryReportCommand(),
             VerifierCommand(),

@@ -1,5 +1,5 @@
 from collections.abc import Callable, Iterator
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
 import pytest
@@ -12,6 +12,7 @@ from arena.helper.http_client import HTTP_MAX_ATTEMPTS, HttpClient
 from arena.models.http import HttpMethod
 
 SLEEP_PATH = "arena.helper.http_client.asyncio.sleep"
+LOGGER_PATH = "arena.helper.http_client.logger"
 RESOURCE_URL = "https://api.example.test/resources"
 
 
@@ -89,6 +90,24 @@ class TestHttpClient:
         assert http_response_model.status_code == 200
 
     @pytest.mark.asyncio
+    async def test_send_request_logs_a_retried_timeout_in_one_line(self) -> None:
+        outcomes = iter([httpx.ReadTimeout("slow"), httpx.Response(200)])
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            outcome = next(outcomes)
+            if isinstance(outcome, Exception):
+                raise outcome
+            return outcome
+
+        with patch(LOGGER_PATH, MagicMock()) as logger_mock:
+            await build_http_client(answer).send_request(HttpMethod.GET, RESOURCE_URL)
+
+        (timeout_line,) = logger_mock.warning.call_args_list
+        assert timeout_line.args[1:5] == ("GET", RESOURCE_URL, 1, HTTP_MAX_ATTEMPTS)
+        assert isinstance(timeout_line.args[5], httpx.ReadTimeout)
+        logger_mock.exception.assert_not_called()
+
+    @pytest.mark.asyncio
     async def test_send_request_raises_external_request_failed_without_retrying_post(
         self,
     ) -> None:
@@ -108,6 +127,25 @@ class TestHttpClient:
             {"method": "POST", "url": RESOURCE_URL, "status_code": 503}
         ]
         assert len(sent_requests) == 1
+
+    @pytest.mark.asyncio
+    async def test_send_request_logs_the_size_of_a_refused_answer_not_its_body(
+        self,
+    ) -> None:
+        def answer(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(403, text="<html>Just a moment...</html>")
+
+        with (
+            patch(LOGGER_PATH, MagicMock()) as logger_mock,
+            pytest.raises(AppException),
+        ):
+            await build_http_client(answer).send_request(
+                HttpMethod.POST, RESOURCE_URL, json_body={}
+            )
+
+        logger_mock.error.assert_called_once_with(
+            "Request {} {} answered {} with {} bytes", "POST", RESOURCE_URL, 403, 29
+        )
 
     @pytest.mark.asyncio
     async def test_send_request_retries_idempotent_post_until_attempts_run_out(
@@ -158,6 +196,22 @@ class TestHttpClient:
 
         assert error.value.error_code == AppErrorCode.EXTERNAL_SERVICE_UNREACHABLE
         assert error.value.details == [{"method": "GET", "url": RESOURCE_URL}]
+
+    @pytest.mark.asyncio
+    async def test_send_request_logs_a_failed_connection_in_one_line(self) -> None:
+        def answer(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError("connection refused")
+
+        with (
+            patch(LOGGER_PATH, MagicMock()) as logger_mock,
+            pytest.raises(AppException),
+        ):
+            await build_http_client(answer).send_request(HttpMethod.GET, RESOURCE_URL)
+
+        (failure_line,) = logger_mock.error.call_args_list
+        assert failure_line.args[1:3] == ("GET", RESOURCE_URL)
+        assert isinstance(failure_line.args[3], httpx.ConnectError)
+        logger_mock.exception.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_send_request_raises_external_request_failed_when_url_is_invalid(

@@ -2,6 +2,10 @@
 .env
 .env.*
 
+# Full text of scraped pages: research output, never committed
+data/research/
+data/raw/
+
 # Local SQLite database
 *.sqlite3
 *.sqlite3-journal

@@ -1,13 +1,15 @@
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
+from typing import Self
 
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from arena.models.safety import GuardrailBackend
 from arena.rag.settings import RagSettings
 from arena.verifier.settings import VerifierSettings
+from arena.web.models.search import SearchProviderName
 
 
 class Environment(StrEnum):
@@ -80,6 +82,12 @@ class LlmSettings(BaseModel):
     timeout_seconds: float = Field(
         default=300.0, gt=0, description="Timeout of one model call"
     )
+    research_model_name: str = Field(
+        default="qwen3:8b",
+        min_length=1,
+        description="Model that writes the PRO and CON search queries of the "
+        "research step, as the model server names it",
+    )
 
 
 class HttpClientSettings(BaseModel):
@@ -88,6 +96,69 @@ class HttpClientSettings(BaseModel):
     timeout_seconds: float = Field(
         default=30.0, gt=0, description="Default timeout of an outbound request"
     )
+
+
+class SearchProviderSettings(BaseModel):
+    """Credentials of one search provider that needs them."""
+
+    api_key: SecretStr = Field(
+        min_length=1, description="API key the provider's MCP server is called with"
+    )
+
+
+class WebSettings(BaseModel):
+    """Web research: which search providers answer, and what they may return."""
+
+    search_provider_names: list[SearchProviderName] = Field(
+        default=[SearchProviderName.DUCKDUCKGO],
+        min_length=1,
+        description="Search providers asked when the caller names none, in order, "
+        'as a JSON list, e.g. ["duckduckgo", "wikipedia"]',
+    )
+    search_providers: dict[SearchProviderName, SearchProviderSettings] = Field(
+        default_factory=dict,
+        description="Credentials of the providers that need an API key (tavily, exa, "
+        "brave), e.g. WEB__SEARCH_PROVIDERS__TAVILY__API_KEY; a provider without "
+        "one can't be asked",
+    )
+    fact_check_api_key: SecretStr | None = Field(
+        default=None,
+        min_length=1,
+        description="API key of the Google Fact Check Tools API, which the fact-check "
+        "harvest searches; unset, the harvest reads only ClaimReview markup from pages",
+    )
+    is_fact_check_blocklist_enabled: bool = Field(
+        default=False,
+        description="Whether searches and page fetches leave out fact-check sites, "
+        "so an evaluation on fact-checked claims can't read the answers",
+    )
+    is_frozen: bool = Field(
+        default=False,
+        description="Whether searches and page fetches answer only from the web "
+        "cache, so an experiment repeats exactly; what the cache lacks fails",
+    )
+
+    @model_validator(mode="after")
+    def validate_search_provider_api_keys(self) -> Self:
+        """
+        Fail startup on a key for a provider that takes none, or a default provider
+        that needs a key without one.
+
+        :return: The settings, unchanged
+        """
+        for provider_name in self.search_providers:
+            if not provider_name.is_api_key_required:
+                raise ValueError(f"the {provider_name} search provider takes no key")
+        for provider_name in self.search_provider_names:
+            if (
+                provider_name.is_api_key_required
+                and provider_name not in self.search_providers
+            ):
+                raise ValueError(
+                    f"WEB__SEARCH_PROVIDERS__{provider_name.upper()}__API_KEY is "
+                    "missing for a default search provider"
+                )
+        return self
 
 
 class PolicySettings(BaseModel):
@@ -194,6 +265,7 @@ class AppSettings(BaseSettings):
     http_client: HttpClientSettings = Field(
         default_factory=HttpClientSettings, description="Outbound HTTP requests"
     )
+    web: WebSettings = Field(default_factory=WebSettings, description="Web research")
     policy: PolicySettings = Field(
         default_factory=PolicySettings, description="Tool permissions and write tokens"
     )
