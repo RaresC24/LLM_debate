@@ -1,14 +1,12 @@
-
-
 import os
 import urllib.request
 
 import pytest
 
-from arena.verifier.llm import OpenAIBackend
-from arena.verifier.models import Claim, ClaimKind, VerdictLabel
 from arena.verifier.fakes import fake_toolbox
 from arena.verifier.fixed import FixedPipeline
+from arena.verifier.llm import OpenAIBackend
+from arena.verifier.models import Claim, ClaimKind, VerdictLabel
 
 SERVER = os.getenv("ARENA_MODEL_SERVER", "http://localhost:11434/v1")
 MODEL = os.getenv("ARENA_VERIFIER_MODEL", "qwen3:8b")
@@ -26,8 +24,15 @@ def server_is_up() -> bool:
 
 def check(text: str):
     pipeline = FixedPipeline(OpenAIBackend(MODEL, SERVER), fake_toolbox())
-    return pipeline.check(Claim(claim_id="t1-c1", turn_id="t1", text=text,
-                                kind=ClaimKind.FACTUAL, priority=1))
+    return pipeline.check(
+        Claim(
+            claim_id="t1-c1",
+            turn_id="t1",
+            text=text,
+            kind=ClaimKind.FACTUAL,
+            priority=1,
+        )
+    )
 
 
 @pytest.mark.skipif(not server_is_up(), reason=f"no model server at {SERVER}")

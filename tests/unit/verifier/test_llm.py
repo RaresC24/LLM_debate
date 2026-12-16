@@ -27,7 +27,12 @@ def test_extract_json_without_object():
 
 def test_structured_model_shows_the_error_and_retries():
     backend = MockBackend(['{"value": "x"}', '{"value": 2}'])
-    assert StructuredModel(backend, Answer).generate([{"role": "user", "content": "hi"}]).value == 2
+    assert (
+        StructuredModel(backend, Answer)
+        .generate([{"role": "user", "content": "hi"}])
+        .value
+        == 2
+    )
     assert [m["role"] for m in backend.calls[1]] == ["user", "assistant", "user"]
     assert "not valid JSON" in backend.calls[1][-1]["content"]
 
@@ -50,12 +55,16 @@ def test_openai_backend_turns_sdk_timeout_into_builtin_timeout():
             raise err
 
     backend = OpenAIBackend("qwen3:8b")
-    backend.client = type("Client", (), {"chat": type("Chat", (), {"completions": Completions()})})
+    backend.client = type(
+        "Client", (), {"chat": type("Chat", (), {"completions": Completions()})}
+    )
     with pytest.raises(TimeoutError):
         backend.complete([{"role": "user", "content": "hi"}])
 
 
-@pytest.mark.parametrize("think, sent", [(False, {"reasoning_effort": "none"}), (True, {}), (None, {})])
+@pytest.mark.parametrize(
+    "think, sent", [(False, {"reasoning_effort": "none"}), (True, {}), (None, {})]
+)
 def test_openai_backend_turns_thinking_off_through_the_api(think, sent):
     pytest.importorskip("openai")
     seen = {}
@@ -67,12 +76,16 @@ def test_openai_backend_turns_thinking_off_through_the_api(think, sent):
             return type("R", (), {"choices": [type("C", (), {"message": msg})]})
 
     backend = OpenAIBackend("qwen3:8b")
-    backend.client = type("Client", (), {"chat": type("Chat", (), {"completions": Completions()})})
+    backend.client = type(
+        "Client", (), {"chat": type("Chat", (), {"completions": Completions()})}
+    )
     backend.complete([{"role": "user", "content": "hi"}], think=think)
     assert {k: v for k, v in seen.items() if k == "reasoning_effort"} == sent
 
 
 def test_structured_model_passes_think_to_the_backend():
     backend = MockBackend(['{"value": 1}'])
-    StructuredModel(backend, Answer).generate([{"role": "user", "content": "hi"}], think=False)
+    StructuredModel(backend, Answer).generate(
+        [{"role": "user", "content": "hi"}], think=False
+    )
     assert backend.options == [{"temperature": 0.0, "think": False}]

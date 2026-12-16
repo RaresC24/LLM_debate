@@ -1,4 +1,3 @@
-
 from __future__ import annotations
 
 import logging
@@ -15,33 +14,60 @@ MAX_CLAIMS = 4
 
 
 class ClaimExtractor(Protocol):
-    """Anything with this method is a claim extractor: the regex baseline, the LLM one, a fake."""
+    """Anything with this method is a claim extractor: the regex baseline, the LLM
+    one, a fake."""
 
     def extract(self, turn: Turn) -> list[Claim]: ...
 
 
 class RawClaim(BaseModel):
-    """A claim as an extractor first finds it, before ranking. Unknown fields are an error."""
+    """A claim as an extractor first finds it, before ranking. Unknown fields are an
+    error."""
 
     model_config = ConfigDict(extra="forbid")
     text: str = Field(min_length=3)
     kind: ClaimKind
-    priority: int = Field(ge=1, le=3)  # the extractor's own guess; the final one is set below
+    priority: int = Field(
+        ge=1, le=3
+    )  # the extractor's own guess; the final one is set below
     named_source: str | None = None
 
 
 # numbers
 
 _NUM_WORDS = {
-    "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8",
-    "nine": "9", "ten": "10", "eleven": "11", "twelve": "12", "twenty": "20", "thirty": "30",
-    "forty": "40", "fifty": "50", "sixty": "60", "seventy": "70", "eighty": "80", "ninety": "90",
-    "hundred": "100", "thousand": "1000",
+    "two": "2",
+    "three": "3",
+    "four": "4",
+    "five": "5",
+    "six": "6",
+    "seven": "7",
+    "eight": "8",
+    "nine": "9",
+    "ten": "10",
+    "eleven": "11",
+    "twelve": "12",
+    "twenty": "20",
+    "thirty": "30",
+    "forty": "40",
+    "fifty": "50",
+    "sixty": "60",
+    "seventy": "70",
+    "eighty": "80",
+    "ninety": "90",
+    "hundred": "100",
+    "thousand": "1000",
     # fractions as percentages, so "a quarter" in a turn grounds "25%" in a claim
-    "half": "50", "halved": "50", "halve": "50", "quarter": "25", "tenth": "10",
+    "half": "50",
+    "halved": "50",
+    "halve": "50",
+    "quarter": "25",
+    "tenth": "10",
 }
 _NUMBER = re.compile(
-    r"\d|\b(?:" + "|".join(_NUM_WORDS) + r"|hundreds|thousands|millions?|billions?|trillions?"
+    r"\d|\b(?:"
+    + "|".join(_NUM_WORDS)
+    + r"|hundreds|thousands|millions?|billions?|trillions?"
     r"|twice|double[sd]?|triple[sd]?|tenfold|percent|dozens?)\b",
     re.IGNORECASE,
 )
@@ -62,21 +88,50 @@ def _numbers(text: str) -> set[str]:
 
 # grounding: an extractor must not invent claims that are not in the turn
 
-_STOP = {"that", "this", "with", "from", "have", "than", "were", "been", "they", "their",
-         "there", "which", "about", "into", "more", "most", "also", "such", "will", "would",
-         "should", "could", "these", "those", "some", "only", "over", "when", "what"}
+_STOP = {
+    "that",
+    "this",
+    "with",
+    "from",
+    "have",
+    "than",
+    "were",
+    "been",
+    "they",
+    "their",
+    "there",
+    "which",
+    "about",
+    "into",
+    "more",
+    "most",
+    "also",
+    "such",
+    "will",
+    "would",
+    "should",
+    "could",
+    "these",
+    "those",
+    "some",
+    "only",
+    "over",
+    "when",
+    "what",
+}
 
 
 def _stems(text: str) -> set[str]:
-    """Content words cut to 5 letters, so "France" and "France's" match. Short and common
-    words are left out."""
+    """Content words cut to 5 letters, so "France" and "France's" match. Short and
+    common words are left out."""
     words = re.findall(r"[a-z0-9]+", text.lower())
     return {w[:5] for w in words if len(w) > 3 and w not in _STOP}
 
 
 def is_grounded(claim_text: str, turn_text: str, min_overlap: float = 0.5) -> bool:
-    """True if every number in the claim is in the turn, and at least half of its content
-    words are. Rewording passes; an invented claim or a changed number does not."""
+    """True if every number in the claim is in the turn, and at least half of its
+    content words are. Rewording passes; an invented claim or a changed number
+    does not."""
     if not _numbers(claim_text) <= _numbers(turn_text):
         return False
     words = _stems(claim_text)
@@ -91,7 +146,8 @@ _NO_SOURCE = {"", "none", "null", "n/a", "na", "unknown", "-", "no source"}
 
 
 def clean_source(source: str | None) -> str | None:
-    """The named source without outer spaces, or None if it is blank or a placeholder."""
+    """The named source without outer spaces, or None if it is blank or a
+    placeholder."""
     if source is None:
         return None
     source = source.strip()
@@ -104,7 +160,8 @@ def _norm(text: str) -> str:
 
 
 def _final_priority(rc: RawClaim, specific: bool) -> int:
-    """1 = check first. A fixed rule, so the order never rests on the extractor's guess."""
+    """1 = check first. A fixed rule, so the order never rests on the extractor's
+    guess."""
     if rc.kind is ClaimKind.PREDICTION:
         return 3
     if specific:
@@ -112,7 +169,9 @@ def _final_priority(rc: RawClaim, specific: bool) -> int:
     return max(rc.priority, 2)
 
 
-def select_claims(raw: list[RawClaim], turn: Turn, max_claims: int = MAX_CLAIMS) -> list[Claim]:
+def select_claims(
+    raw: list[RawClaim], turn: Turn, max_claims: int = MAX_CLAIMS
+) -> list[Claim]:
     """Drop opinions, duplicates and ungrounded claims, rank the rest, keep the best
     `max_claims`, and turn them into Claims with ids and a final priority."""
     seen: set[str] = set()
@@ -132,9 +191,9 @@ def select_claims(raw: list[RawClaim], turn: Turn, max_claims: int = MAX_CLAIMS)
         specific = num or source is not None
         sort_key = (
             rc.kind is ClaimKind.PREDICTION,  # facts first, predictions last
-            not specific,                     # then claims with a number or a named source
-            rc.priority,                      # then the extractor's own priority
-            i,                                # then the speaker's order
+            not specific,  # then claims with a number or a named source
+            rc.priority,  # then the extractor's own priority
+            i,  # then the speaker's order
         )
         kept.append((sort_key, rc, num, source, specific))
     kept.sort(key=lambda item: item[0])

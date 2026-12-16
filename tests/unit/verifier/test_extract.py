@@ -2,19 +2,26 @@ import json
 
 import pytest
 
+from arena.verifier import LLMClaimExtractor, RegexClaimExtractor
 from arena.verifier.llm import FaultyBackend, MockBackend, StructuredOutputError
 from arena.verifier.models import ClaimKind, Side, Turn
-from arena.verifier import LLMClaimExtractor, RegexClaimExtractor
 
-TEXT = ("France gets 70% of its electricity from nuclear, and its emissions per kWh are 10 times "
-        "lower than Germany's. Any serious country should follow that example.")
+TEXT = (
+    "France gets 70% of its electricity from nuclear, and its emissions per kWh are 10 "
+    "times "
+    "lower than Germany's. Any serious country should follow that example."
+)
 
 
 def turn(text: str = TEXT) -> Turn:
-    return Turn(debate_id="d1", turn_id="t3", speaker="A", side=Side.PRO, round=2, text=text)
+    return Turn(
+        debate_id="d1", turn_id="t3", speaker="A", side=Side.PRO, round=2, text=text
+    )
 
 
-def c(text: str, kind: str = "factual", priority: int = 1, source: str | None = None) -> dict:
+def c(
+    text: str, kind: str = "factual", priority: int = 1, source: str | None = None
+) -> dict:
     return {"text": text, "kind": kind, "priority": priority, "named_source": source}
 
 
@@ -40,11 +47,17 @@ def test_extracts_claims_and_drops_opinions():
 
 
 def test_the_models_order_is_not_trusted():
-    out = answer(c("By 2040 nuclear will be the cheapest source.", "prediction", 1),
-                 c("France gets 70% of its electricity from nuclear power.", priority=2))
+    out = answer(
+        c("By 2040 nuclear will be the cheapest source.", "prediction", 1),
+        c("France gets 70% of its electricity from nuclear power.", priority=2),
+    )
     claims = LLMClaimExtractor(MockBackend([out])).extract(
-        turn("France gets 70% of its electricity from nuclear. By 2040 nuclear will be the "
-             "cheapest source."))
+        turn(
+            "France gets 70% of its electricity from nuclear. By 2040 nuclear will be "
+            "the "
+            "cheapest source."
+        )
+    )
     assert [x.kind for x in claims] == [ClaimKind.FACTUAL, ClaimKind.PREDICTION]
     assert [x.priority for x in claims] == [1, 3]
 
@@ -73,7 +86,9 @@ def test_handles_think_block_and_markdown_fence():
 
 
 def test_retries_after_bad_json_and_shows_the_model_its_error():
-    bad = answer(c("France gets 70% of its electricity from nuclear power.", kind="fact"))
+    bad = answer(
+        c("France gets 70% of its electricity from nuclear power.", kind="fact")
+    )
     backend = MockBackend([bad, GOOD])
     assert len(LLMClaimExtractor(backend).extract(turn())) == 2
     retry = backend.calls[1]
@@ -104,13 +119,18 @@ def test_falls_back_to_the_baseline_when_the_model_keeps_failing(mode):
     claims = ex.extract(turn())
     assert ex.used_fallback
     assert [x.text for x in claims] == [
-        ("France gets 70% of its electricity from nuclear, and its emissions per kWh are 10 "
-         "times lower than Germany's.")]
+        (
+            "France gets 70% of its electricity from nuclear, and its emissions per "
+            "kWh are 10 "
+            "times lower than Germany's."
+        )
+    ]
 
 
 def test_used_fallback_resets_on_the_next_turn():
-    ex = LLMClaimExtractor(FaultyBackend("timeout", failures=3, then=GOOD),
-                           fallback=RegexClaimExtractor())
+    ex = LLMClaimExtractor(
+        FaultyBackend("timeout", failures=3, then=GOOD), fallback=RegexClaimExtractor()
+    )
     ex.extract(turn())
     assert ex.used_fallback
     ex.extract(turn())
@@ -119,11 +139,18 @@ def test_used_fallback_resets_on_the_next_turn():
 
 def test_invented_claims_are_dropped():
     # what qwen3 once answered for this kind of turn under Ollama's JSON-schema mode
-    out = answer(c("France gets 70% of its electricity from nuclear power."),
-                 c("The company has a strong reputation for quality and reliability.", priority=2),
-                 c("France gets 85% of its electricity from nuclear power."))
+    out = answer(
+        c("France gets 70% of its electricity from nuclear power."),
+        c(
+            "The company has a strong reputation for quality and reliability.",
+            priority=2,
+        ),
+        c("France gets 85% of its electricity from nuclear power."),
+    )
     claims = LLMClaimExtractor(MockBackend([out])).extract(turn())
-    assert [x.text for x in claims] == ["France gets 70% of its electricity from nuclear power."]
+    assert [x.text for x in claims] == [
+        "France gets 70% of its electricity from nuclear power."
+    ]
 
 
 def test_cli_with_the_baseline(capsys):
@@ -132,7 +159,10 @@ def test_cli_with_the_baseline(capsys):
     text = "France gets 70% of its electricity from nuclear. We should copy them."
     main(["extract", "--baseline", text])
     lines = capsys.readouterr().out.splitlines()
-    assert json.loads(lines[0])["text"] == "France gets 70% of its electricity from nuclear."
+    assert (
+        json.loads(lines[0])["text"]
+        == "France gets 70% of its electricity from nuclear."
+    )
     assert lines[-1].startswith("-- 1 claims in")
 
 

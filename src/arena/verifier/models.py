@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from enum import Enum
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -12,7 +12,7 @@ class Contract(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class Side(str, Enum):
+class Side(StrEnum):
     PRO = "PRO"
     CON = "CON"
 
@@ -26,7 +26,7 @@ class Turn(Contract):
     text: str
 
 
-class ClaimKind(str, Enum):
+class ClaimKind(StrEnum):
     FACTUAL = "factual"
     OPINION = "opinion"
     PREDICTION = "prediction"
@@ -51,7 +51,7 @@ class Evidence(Contract):
     source: str  # "ledger" | "factcheck" | "local" | "web"
 
 
-class VerdictLabel(str, Enum):
+class VerdictLabel(StrEnum):
     SUPPORTED = "supported"
     REFUTED_MINOR = "refuted_minor"
     REFUTED_MAJOR = "refuted_major"
@@ -86,7 +86,8 @@ class Page(Contract):
 
 
 class LedgerEntry(Contract):
-    """A claim checked before (P3's ledger), with its verdict. `score` is the lookup's match."""
+    """A claim checked before (P3's ledger), with its verdict. `score` is the
+    lookup's match."""
 
     claim_id: str
     claim_text: str
@@ -97,8 +98,9 @@ class LedgerEntry(Contract):
 
 
 class FactCheck(Contract):
-    """A professional fact-check (P1's data/factchecks.jsonl, from ClaimReview markup). Not in
-    the plan's list of core types; the closest fit for that file's records."""
+    """A professional fact-check (P1's data/factchecks.jsonl, from ClaimReview
+    markup). Not in the plan's list of core types; the closest fit for that file's
+    records."""
 
     claim: str
     rating: str  # the publisher's own words: "False", "Mostly true", "Misleading", ...

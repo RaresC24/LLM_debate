@@ -3,28 +3,46 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from arena.verifier.llm import FaultyBackend, MockBackend
-from arena.verifier.models import Claim, ClaimKind, Side, Turn, VerdictLabel
 from arena.verifier import LLMClaimExtractor, Verifier
 from arena.verifier.fakes import PAGES, fake_toolbox
 from arena.verifier.fixed import FixedPipeline, VerdictAnswer
+from arena.verifier.llm import FaultyBackend, MockBackend
+from arena.verifier.models import Claim, ClaimKind, Side, Turn, VerdictLabel
 
 SHUTDOWN = "Germany shut down its last three nuclear reactors on 15 April 2023."
 SHUTDOWN_URL = "https://example.org/evidence/germany-nuclear-exit"
-EMISSIONS = ("Germany's power-sector emissions fell in 2023 to their lowest level in decades, as "
-             "coal use dropped.")
+EMISSIONS = (
+    "Germany's power-sector emissions fell in 2023 to their lowest level in decades, "
+    "as "
+    "coal use dropped."
+)
 EMISSIONS_URL = PAGES[0].url
 
 
-def claim(text: str = "Germany shut down its last three nuclear reactors in April 2023.",
-          kind: ClaimKind = ClaimKind.FACTUAL, source: str | None = None) -> Claim:
-    return Claim(claim_id="t1-c1", turn_id="t1", text=text, kind=kind, priority=1,
-                 named_source=source)
+def claim(
+    text: str = "Germany shut down its last three nuclear reactors in April 2023.",
+    kind: ClaimKind = ClaimKind.FACTUAL,
+    source: str | None = None,
+) -> Claim:
+    return Claim(
+        claim_id="t1-c1",
+        turn_id="t1",
+        text=text,
+        kind=kind,
+        priority=1,
+        named_source=source,
+    )
 
 
 def answer(label: str = "supported", quotes=(SHUTDOWN,), urls=(SHUTDOWN_URL,)) -> str:
-    return json.dumps({"label": label, "quotes": list(quotes), "urls": list(urls),
-                       "rationale": "The evidence says so."})
+    return json.dumps(
+        {
+            "label": label,
+            "quotes": list(quotes),
+            "urls": list(urls),
+            "rationale": "The evidence says so.",
+        }
+    )
 
 
 def pipeline(answers, tools=None, **kw):
@@ -48,17 +66,23 @@ def test_the_query_is_the_claims_own_words():
 
 
 def test_the_web_is_searched_only_when_the_local_search_finds_nothing():
-    fp, _ = pipeline([answer("refuted_major", [EMISSIONS], [EMISSIONS_URL])],
-                     tools=fake_toolbox(local=[]))
+    fp, _ = pipeline(
+        [answer("refuted_major", [EMISSIONS], [EMISSIONS_URL])],
+        tools=fake_toolbox(local=[]),
+    )
     run = fp.check(claim("Germany's power-sector emissions rose in 2023."))
-    assert [c.tool for c in run.calls] == ["retrieve_evidence", "web_search", "fetch_page"]
-    assert run.calls[2].args == {"url": EMISSIONS_URL}   # the first result's page
+    assert [c.tool for c in run.calls] == [
+        "retrieve_evidence",
+        "web_search",
+        "fetch_page",
+    ]
+    assert run.calls[2].args == {"url": EMISSIONS_URL}  # the first result's page
     assert run.verdict.label is VerdictLabel.REFUTED_MAJOR
 
 
 def test_unlike_the_agent_it_stops_at_unhelpful_local_results():
-    # the local search finds passages that mention Germany and 2023 but not emissions, so the
-    # pipeline never reaches the web passage that would refute the claim
+    # the local search finds passages that mention Germany and 2023 but not emissions,
+    # so the pipeline never reaches the web passage that would refute the claim
     fp, _ = pipeline([answer("unverifiable", [], [])])
     run = fp.check(claim("Germany's power-sector emissions rose in 2023."))
     assert [c.tool for c in run.calls] == ["retrieve_evidence"]
@@ -76,10 +100,11 @@ def test_no_evidence_at_all_means_no_model_call():
 
 def test_a_prediction_makes_no_call_at_all():
     fp, backend = pipeline([])
-    run = fp.check(claim("By 2040 nuclear will be the cheapest source.", ClaimKind.PREDICTION))
+    run = fp.check(
+        claim("By 2040 nuclear will be the cheapest source.", ClaimKind.PREDICTION)
+    )
     assert run.verdict.label is VerdictLabel.UNVERIFIABLE and run.calls == []
     assert backend.calls == []
-
 
 
 def test_the_model_gets_the_claim_and_the_numbered_evidence():
@@ -89,7 +114,9 @@ def test_the_model_gets_the_claim_and_the_numbered_evidence():
     assert "Use only this evidence" in system["content"]
     assert user["content"].startswith('Claim: "Germany shut down')
     assert "The speaker cites: the IEA" in user["content"]
-    assert f'[1] "{SHUTDOWN}"' in user["content"] and user["content"].endswith("\n/no_think")
+    assert f'[1] "{SHUTDOWN}"' in user["content"] and user["content"].endswith(
+        "\n/no_think"
+    )
 
 
 @pytest.mark.parametrize("think", [False, True])
@@ -100,18 +127,31 @@ def test_the_thinking_toggle_reaches_the_backend(think):
     assert backend.calls[0][1]["content"].endswith("/think" if think else "/no_think")
 
 
-
 def test_an_invented_quote_gives_unverifiable():
-    fp, _ = pipeline([answer(quotes=["Germany's reactors closed in December 2022."],
-                             urls=["https://example-source.com/x"])])
+    fp, _ = pipeline(
+        [
+            answer(
+                quotes=["Germany's reactors closed in December 2022."],
+                urls=["https://example-source.com/x"],
+            )
+        ]
+    )
     run = fp.check(claim())
-    assert run.verdict.label is VerdictLabel.UNVERIFIABLE and run.verdict.confidence == 0.0
+    assert (
+        run.verdict.label is VerdictLabel.UNVERIFIABLE and run.verdict.confidence == 0.0
+    )
     assert "cited nothing the tools had returned" in run.verdict.rationale
 
 
 def test_invented_citations_next_to_real_ones_are_dropped():
-    fp, _ = pipeline([answer(quotes=[SHUTDOWN, "Something invented here."],
-                             urls=[SHUTDOWN_URL, "https://made-up.org/x"])])
+    fp, _ = pipeline(
+        [
+            answer(
+                quotes=[SHUTDOWN, "Something invented here."],
+                urls=[SHUTDOWN_URL, "https://made-up.org/x"],
+            )
+        ]
+    )
     run = fp.check(claim())
     assert run.verdict.quotes == [SHUTDOWN] and run.verdict.urls == [SHUTDOWN_URL]
 
@@ -125,25 +165,50 @@ def test_invalid_json_is_retried():
 @pytest.mark.parametrize("mode", FaultyBackend.MODES)
 def test_a_broken_model_gives_unverifiable_not_a_crash(mode):
     run = FixedPipeline(FaultyBackend(mode), fake_toolbox()).check(claim())
-    assert run.verdict.label is VerdictLabel.UNVERIFIABLE and run.verdict.confidence == 0.0
+    assert (
+        run.verdict.label is VerdictLabel.UNVERIFIABLE and run.verdict.confidence == 0.0
+    )
     assert [c.tool for c in run.calls] == ["retrieve_evidence"]
 
 
-@pytest.mark.parametrize("bad", [
-    {"label": "true", "rationale": "x"},
-    {"label": "supported"},
-    {"label": "supported", "rationale": "x", "confidence": 0.9},
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"label": "true", "rationale": "x"},
+        {"label": "supported"},
+        {"label": "supported", "rationale": "x", "confidence": 0.9},
+    ],
+)
 def test_verdict_answer_rejects_bad_answers(bad):
     with pytest.raises(ValidationError):
         VerdictAnswer.model_validate(bad)
 
 
 def test_it_plugs_into_verify_turn_like_the_agent():
-    extracted = json.dumps({"claims": [{"text": claim().text, "kind": "factual", "priority": 1,
-                                        "named_source": None}]})
-    v = Verifier(LLMClaimExtractor(MockBackend([extracted])),
-                 FixedPipeline(MockBackend([answer()]), fake_toolbox()))
-    verdicts = v.verify_turn(Turn(debate_id="d1", turn_id="t1", speaker="A", side=Side.PRO,
-                                  round=1, text=claim().text))
+    extracted = json.dumps(
+        {
+            "claims": [
+                {
+                    "text": claim().text,
+                    "kind": "factual",
+                    "priority": 1,
+                    "named_source": None,
+                }
+            ]
+        }
+    )
+    v = Verifier(
+        LLMClaimExtractor(MockBackend([extracted])),
+        FixedPipeline(MockBackend([answer()]), fake_toolbox()),
+    )
+    verdicts = v.verify_turn(
+        Turn(
+            debate_id="d1",
+            turn_id="t1",
+            speaker="A",
+            side=Side.PRO,
+            round=1,
+            text=claim().text,
+        )
+    )
     assert [x.label for x in verdicts] == [VerdictLabel.SUPPORTED]
