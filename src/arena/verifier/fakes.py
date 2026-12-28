@@ -122,6 +122,21 @@ class LookupArgs(BaseModel):
     k: int = Field(default=1, ge=1, le=5)
 
 
+# What the agent reads about each tool, the same for the fake tools and the
+# MCP server's (mcp_tools.py), so a prompt doesn't change with the tools behind it.
+DESCRIPTIONS = {
+    "ledger_lookup": "Find a claim already checked in this or an earlier debate.",
+    "factcheck_lookup": "Find a professional fact-check of a matching claim.",
+    "retrieve_evidence": "Search the local evidence collection. Cheap: try it first.",
+    "web_search": "Search the web when the local evidence is not enough. Returns "
+    "leads (title, URL, snippet), not quotable evidence.",
+    "fetch_page": "Read a page from your web_search results. Its sentences can be "
+    "quoted.",
+    "ingest": "Add a page you fetched and relied on to the local collection, so "
+    "later claims find it locally.",
+}
+
+
 def _words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9]+", text.lower()) if len(w) > 3}
 
@@ -235,44 +250,30 @@ def fake_toolbox(
     tools = [
         Tool(
             "ledger_lookup",
-            "Find a claim already checked in this or an earlier debate.",
+            DESCRIPTIONS["ledger_lookup"],
             LookupArgs,
             lambda claim, k: lookup(ledger, lambda e: e.claim_text, claim, k),
         ),
         Tool(
             "factcheck_lookup",
-            "Find a professional fact-check of a matching claim.",
+            DESCRIPTIONS["factcheck_lookup"],
             LookupArgs,
             lambda claim, k: lookup(factchecks, lambda f: f.claim, claim, k),
         ),
         Tool(
             "retrieve_evidence",
-            "Search the local evidence collection. Cheap: try it first.",
+            DESCRIPTIONS["retrieve_evidence"],
             SearchArgs,
             lambda query, k: search(local, query, k),
         ),
         Tool(
             "web_search",
-            "Search the web when the local evidence is not enough. Returns leads "
-            "(title, URL, snippet), not quotable evidence.",
+            DESCRIPTIONS["web_search"],
             SearchArgs,
             lambda query, k: web_search(pages, query, k),
         ),
-        Tool(
-            "fetch_page",
-            "Read a page from your web_search results. Its sentences can be quoted.",
-            UrlArgs,
-            fetch_page,
-        ),
+        Tool("fetch_page", DESCRIPTIONS["fetch_page"], UrlArgs, fetch_page),
     ]
     if ingest_token is not None:
-        tools.append(
-            Tool(
-                "ingest",
-                "Add a page you fetched and relied on to the local collection, so "
-                "later claims find it locally.",
-                UrlArgs,
-                ingest,
-            )
-        )
+        tools.append(Tool("ingest", DESCRIPTIONS["ingest"], UrlArgs, ingest))
     return ToolBox(tools)

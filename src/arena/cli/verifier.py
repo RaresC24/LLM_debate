@@ -1,5 +1,7 @@
 import asyncio
+import io
 import json
+import sys
 import time
 from argparse import ArgumentParser, BooleanOptionalAction, Namespace
 from collections.abc import AsyncIterator
@@ -13,6 +15,7 @@ from arena.verifier.models import Claim, ClaimKind, Side, Turn
 from arena.verifier.tools import ToolBox
 
 METHODS = ("agent", "fixed", "nli")
+CLI_DEBATE = "cli"  # the debate id of a turn or claim typed on the command line
 
 
 @dataclass(frozen=True)
@@ -76,6 +79,10 @@ class VerifierCommand(Command):
         self._add_limit_options(golden)
 
     async def execute(self, app_context: AppContext, arguments: Namespace) -> None:
+        if isinstance(sys.stdout, io.TextIOWrapper):
+            # web pages hold characters a Windows console can't show ("CO\u2082"):
+            # print them as "?" rather than crash on them
+            sys.stdout.reconfigure(errors="replace")
         options = self._resolve(app_context, arguments)
         if arguments.action == "extract":
             await self._extract(app_context, arguments, options)
@@ -116,7 +123,11 @@ class VerifierCommand(Command):
             "--tools",
             choices=("mcp", "fake"),
             default="mcp",
-            help="The debate-tools server (P2's Qdrant evidence) or the test passages",
+            help="The debate-tools server (P2's evidence, the web, the ledger) or the "
+            "test passages",
+        )
+        parser.add_argument(
+            "--motion", help="Search only this motion's evidence, and ingest into it"
         )
 
     def _add_checker_options(self, parser: ArgumentParser) -> None:
@@ -155,7 +166,15 @@ class VerifierCommand(Command):
         from arena.verifier.mcp_tools import open_mcp_tools
 
         method = app_context.verifier_settings.retrieval_method
-        async with open_mcp_tools(app_context, method) as tools:
+        async with open_mcp_tools(
+            app_context,
+            method,
+            debate_id=CLI_DEBATE,
+            motion=arguments.motion,
+            # the CLI plays the orchestrator's part and signs the writes it allows;
+            # without POLICY__WRITE_TOKEN_SECRET the server refuses them
+            write_tokens=app_context.build_write_token_service().mint,
+        ) as tools:
             yield tools
 
     @staticmethod
@@ -336,7 +355,7 @@ class VerifierCommand(Command):
 
 def _turn(text: str, side: Side) -> Turn:
     return Turn(
-        debate_id="cli", turn_id="t1", speaker="A", side=side, round=1, text=text
+        debate_id=CLI_DEBATE, turn_id="t1", speaker="A", side=side, round=1, text=text
     )
 
 
