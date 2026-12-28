@@ -54,6 +54,8 @@ in PowerShell or bash.
 | | `uv run python -m arena.verifier --help` | extract and check claims with verifier C |
 | `make debate` | `uv run python -m arena.main debate` | run one debate and print it; see Debates |
 | `make demo` | `uv run streamlit run app/demo.py` | open the demo page: a live debate, or a replay |
+| `make compare-memory` | `uv run python -m arena.main compare-memory` | compare the two memories of the debaters; see Debates |
+| | `uv run --extra rag python -m arena.main e7 --help` | the main experiment: `prepare`, `run` and `report`; see [Running the experiments](docs/run-experiments.md) |
 | `make research MOTION="..."` | `uv run python -m arena.main research --motion "..."` | research a motion before a debate: write PRO and CON evidence to `data/research/<motion-slug>.jsonl` |
 | `make load-motions` | `uv run python -m arena.main load-motions` | write the motions to `data/motions.jsonl` and golden set G5 to `data/golden/g5_coverage.jsonl`, from the datasets in `data/raw/` |
 | `make harvest-fact-checks QUERY="..."` | `uv run python -m arena.main harvest-fact-checks --query "..."` | merge the published fact checks the Google Fact Check Tools API finds into `data/factchecks.jsonl` |
@@ -282,8 +284,8 @@ Run the claim extractor, Judge D, and the verifier tools from the repository roo
 ## Debates
 
 `uv run python -m arena.main debate "<motion>" --rounds 3` runs a debate between two
-players on the model server; the database and Qdrant aren't needed. The code is in
-`src/arena/debate/`. `host.py` runs these steps and saves after each one:
+players on the model server. The code is in `src/arena/debate/`. `host.py` runs these steps
+and saves after each one:
 
 ```text
 answer -> speak -> check -> remember -> answer -> speak -> ... -> answer -> judge
@@ -296,10 +298,16 @@ answer -> speak -> check -> remember -> answer -> speak -> ... -> answer -> judg
 - **judge:** the judge scores the arguments and `scoring.py` computes the winner
 
 The same command continues a debate that stopped, or shows a finished one again. `--new`
-starts it over. The fact-checker (P4), the insult check (P3) and the judge (P6) aren't
-connected yet: without `--fake` nothing is checked and nobody wins, and with `--fake` the
-verdicts and scores are made up. Their interfaces are in `checkers.py`, and
-`AppContext.build_debate_host` is the place to plug them in.
+starts it over. `connections.py` plugs in the real parts:
+
+- **Fact-checker (P4):** verifier C with the `debate-tools` server. Without Qdrant and evidence
+  the debate still runs, but most claims end as Unverifiable.
+- **Insult check (P3):** the guardrail in `GUARDRAIL__BACKEND`. Its default is only a word list.
+- **Judge (P6):** scores the speeches without seeing the fact-checks. A badly formed answer is
+  asked for again, up to 3 times. When the scores are fixed, it reads the refuted claims and
+  sums up the debate.
+
+With `--fake` the verdicts and scores are made up, only to try the program without evidence.
 
 The players read a short **summary** of the debate and the opponent's last speech. With
 `--memory trimming` they read only the last 2 speeches, word for word. To compare the two:
@@ -309,8 +317,17 @@ uv run python -m arena.main compare-memory
 ```
 
 It gives both memories the same 8 speeches, which have 16 known points, and prints how
-many points the next player can still see, how many words it reads and the time spent.
-It shows what is remembered, not which memory makes a player debate better.
+many points the next player can still see, how many words it reads and the time spent. Every
+measurement is saved in `runs/memory-comparison.jsonl`. It shows what is remembered, not which
+memory makes a player debate better.
+
+### E7, the main experiment
+
+`e7 prepare` collects evidence for the test motions, `e7 run` holds the debates and `e7 report`
+shows the numbers. For every motion and seed there is a debate without the fact-checker, whose
+speeches are checked afterwards, and one with it. Everything is saved in `runs/e7`, and the same
+command continues a run that stopped. [Running the experiments](docs/run-experiments.md)
+explains the setup, the commands and the table.
 
 ## Configuration
 
@@ -342,6 +359,7 @@ priority. Groups nest with `__`.
 | `WEB__IS_FACT_CHECK_BLOCKLIST_ENABLED` | `false` | Leave fact-check sites out of searches and page fetches, for evaluations on fact-checked claims |
 | `WEB__IS_FROZEN` | `false` | Answer searches and page fetches only from the web cache in the database, so an experiment repeats exactly; what the cache lacks fails with 19005. A copy of the SQLite file keeps a run's cache |
 | `DEBATE__MODEL_NAME` | `qwen3.5-4b` | Model of the debaters, as the model server names it |
+| `DEBATE__JUDGE_MODEL_NAME` | unset | Model of the judge; unset uses `JUDGE_MODEL` from the environment, then `qwen3.5-4b` |
 | `DEBATE__SAVE_FILE` | `runs/debates.sqlite` | SQLite file of the saved debates |
 | `POLICY__WRITE_TOKEN_SECRET` | unset | Secret the orchestrator and the server sign write tokens with; unset refuses every write |
 | `POLICY__WRITE_TOKEN_TTL_SECONDS` | `600` | How long a write token stays valid |
@@ -372,7 +390,7 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 17000 | evidence checks |
 | 18000 | access policy |
 | 19000 | web research (`web/`) |
-| 20000 | debates (`debate/`): motions |
+| 20000 | debates (`debate/`): motions and experiments |
 
 | Code | Name | When |
 |---|---|---|
@@ -414,3 +432,5 @@ never reused, and never renumbered or deleted once it is merged into `main`.
 | 19009 | `FACT_CHECK_API_REQUEST_FAILED` | the Google Fact Check Tools API failed or answered in an unexpected shape (a wrong key, an exhausted quota); the log holds the cause |
 | 19010 | `RESEARCH_COVERAGE_EVIDENCE_NOT_FOUND` | `measure-research-coverage` found no motion of golden set G5 with evidence in the store: ingest a research file first |
 | 20000 | `MOTION_DATASET_INVALID` | a motion dataset file is missing, can't be read, lacks a column `load-motions` reads, or has a row with an empty value or an unknown stance; the details name the file and the line or columns |
+| 20001 | `EXPERIMENT_NOT_READY` | `e7 run` can't start: a model isn't on the model server, or no motion has evidence; the details say which |
+| 20002 | `EXPERIMENT_SETTINGS_CHANGED` | the folder of `e7 run` holds debates made with other settings; the details list them |

@@ -7,6 +7,7 @@ from arena.app_context import AppContext
 from arena.cli.command import Command
 from arena.cli.compare_memory import CompareMemoryCommand
 from arena.cli.debate import DebateCommand
+from arena.cli.e7 import E7Command
 from arena.cli.health import HealthCommand
 from arena.cli.mcp_server import McpServerCommand
 from arena.cli.rag import RagCommand
@@ -108,6 +109,7 @@ class CommandLineApp:
             VerifierCommand(),
             DebateCommand(),
             CompareMemoryCommand(),
+            E7Command(),
         ]
 
     @staticmethod

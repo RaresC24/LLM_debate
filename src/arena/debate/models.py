@@ -32,6 +32,11 @@ class FoundClaimModel(BaseModel):
     text: str = Field(description="The claim")
     label: VerdictLabel = Field(description="The fact-checker's verdict")
     reason: str = Field(default="", description="Why the verdict was given")
+    gave_up: bool = Field(
+        default=False,
+        description="The fact-checker got no usable verdict from its model, so the "
+        "label only says that nothing was found out",
+    )
 
     @property
     def is_refuted(self) -> bool:
@@ -105,6 +110,14 @@ class MemoryScoreModel(BaseModel):
     seconds: float = Field(description="Time spent updating the memory")
 
 
+class MemoryResultModel(BaseModel):
+    """Every measurement of one memory."""
+
+    memory: MemoryKind = Field(description="The memory measured")
+    model_name: str = Field(description="Model that writes the summary")
+    runs: list[MemoryScoreModel] = Field(description="One score for each repeat")
+
+
 class DebateScoreModel(BaseModel):
     """The scores of both sides, from 0 to 100, and the winner."""
 
@@ -114,3 +127,100 @@ class DebateScoreModel(BaseModel):
     winner: Literal["PRO", "CON", "tie", "not judged yet"] = Field(
         description="Side with the higher final score"
     )
+    summary: str = Field(default="", description="The judge's words on the debate")
+
+
+class E7Condition(StrEnum):
+    """How the fact-checker takes part in a debate of E7, our main experiment."""
+
+    NO_VERIFIER = "no verifier"  # only the judge decides
+    POST_HOC = "post-hoc"  # the same speeches, checked after the debate
+    LIVE = "live"  # checked during the debate, and the players are told
+
+
+class E7SettingsModel(BaseModel):
+    """What must stay the same during one E7 run, or its debates can't be compared."""
+
+    rounds: int = Field(description="Speeches each side gives")
+    is_fake: bool = Field(description="Made-up verdicts and scores, only for testing")
+    debater_model: str = Field(description="Model of both players")
+    verifier_model: str = Field(description="Model of the fact-checker")
+    judge_model: str = Field(description="Model of the judge")
+    insult_checker: str = Field(description="Backend of the insult check")
+    verifier_think: bool = Field(description="Whether the fact-checker's model thinks")
+    verifier_tool_calls: int = Field(description="Searches allowed for one claim")
+    verifier_samples: int = Field(description="Verdicts the fact-checker votes on")
+    retrieval_method: str = Field(description="How the evidence is searched")
+
+
+class E7DebateModel(BaseModel):
+    """One finished debate of E7."""
+
+    turns: list[TurnModel] = Field(description="Every speech, oldest first")
+    claims: list[CheckedClaimModel] = Field(description="Every checked claim")
+    insults: dict[Side, int] = Field(description="Speeches of each side with insults")
+    judge: dict[Side, float] | None = Field(description="The judge's scores")
+    seconds: float = Field(description="Time the debate took")
+
+
+class E7PairModel(BaseModel):
+    """
+    One motion with one seed: a debate without the fact-checker, whose speeches are
+    checked afterwards, and a debate with it. Saved after every part.
+    """
+
+    motion_id: str = Field(description="Id of the motion, as in data/motions.jsonl")
+    motion: str = Field(description="The motion debated")
+    seed: int = Field(description="Seed of the players")
+    silent: E7DebateModel | None = Field(
+        default=None, description="The debate where nobody checks; None until it's done"
+    )
+    checked_speeches: int = Field(
+        default=0, description="Speeches of the silent debate checked afterwards so far"
+    )
+    live: E7DebateModel | None = Field(
+        default=None, description="The debate with the fact-checker; None until done"
+    )
+
+    @property
+    def is_finished(self) -> bool:
+        """Whether both debates are done and every speech is checked."""
+        return (
+            self.silent is not None
+            and self.checked_speeches == len(self.silent.turns)
+            and self.live is not None
+        )
+
+
+class E7ResultModel(BaseModel):
+    """The numbers of one condition of E7."""
+
+    condition: E7Condition = Field(description="How the fact-checker took part")
+    debates: int = Field(description="Finished debates")
+    claims: int = Field(description="Checked claims")
+    refuted: int = Field(description="Claims the fact-checker first called false")
+    unverifiable: int = Field(description="Claims it could not decide")
+    gave_up: int = Field(description="Unverifiable only because its model failed")
+    retracted: int = Field(description="Refuted claims the player took back")
+    overturned: int = Field(description="Refuted claims the player defended well")
+    pro_wins: int = Field(description="Debates PRO won")
+    con_wins: int = Field(description="Debates CON won")
+    ties: int = Field(description="Debates nobody won")
+    winner_changed: int = Field(
+        description="Debates with another result than without the fact-checker"
+    )
+    winner_flipped: int = Field(
+        description="Those of them where the other side won, so no tie was involved"
+    )
+
+    @property
+    def refuted_share(self) -> float | None:
+        """Refuted claims per checked claim; None without claims."""
+        return self.refuted / self.claims if self.claims else None
+
+    @property
+    def retraction_rate(self) -> float | None:
+        """Share of the refuted claims taken back; None when it can't happen."""
+        if self.condition is not E7Condition.LIVE or not self.refuted:
+            return None
+        return self.retracted / self.refuted

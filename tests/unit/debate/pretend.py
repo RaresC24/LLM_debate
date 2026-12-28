@@ -14,6 +14,7 @@ from arena.debate.memory import MemoryStrategy, SummaryMemory
 from arena.debate.models import (
     AnswerReplyModel,
     CheckedClaimModel,
+    DebateScoreModel,
     FoundClaimModel,
     Side,
     SpeechKind,
@@ -85,6 +86,15 @@ class PretendJudge:
     ) -> dict[Side, float] | None:
         return {"PRO": 10 * len(turns), "CON": 10 * len(turns)}
 
+    async def summarize(
+        self,
+        motion: str,
+        turns: Sequence[TurnModel],
+        claims: Sequence[CheckedClaimModel],
+        debate_score_model: DebateScoreModel,
+    ) -> str:
+        return f"{len(claims)} claims, winner {debate_score_model.winner}"
+
 
 def build_host(
     players: dict[Side, PretendPlayer],
@@ -93,6 +103,7 @@ def build_host(
     insult_checker: InsultChecker | None = None,
     judge: DebateJudge | None = None,
     memory: MemoryStrategy | None = None,
+    run_label: str = "",
 ) -> DebateHost:
     return DebateHost(
         players=players,
@@ -101,4 +112,5 @@ def build_host(
         insult_checker=insult_checker or NoInsultChecker(),
         judge=judge or NoJudge(),
         save_file=save_file,
+        run_label=run_label,
     )

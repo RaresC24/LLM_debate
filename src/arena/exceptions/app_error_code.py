@@ -184,6 +184,14 @@ class AppErrorCode(Enum):
         20000,
         "A motion dataset file is missing or unreadable, or has a bad header or row.",
     )
+    EXPERIMENT_NOT_READY = (
+        20001,
+        "The experiment can't start; the details say what is missing.",
+    )
+    EXPERIMENT_SETTINGS_CHANGED = (
+        20002,
+        "This folder holds an experiment with other settings; use another folder.",
+    )
 
     def __init__(self, code: int, message: str) -> None:
         """

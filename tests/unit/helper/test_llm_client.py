@@ -141,6 +141,23 @@ class TestLlmClient:
         assert fake_verdict_model.label == "Supported"
 
     @pytest.mark.asyncio
+    async def test_complete_structured_changes_the_seed_when_it_asks_again(
+        self,
+    ) -> None:
+        sent_seeds: list[int] = []
+        answer_texts = iter(["not json", '{"label": "Supported", "confidence": 1}'])
+
+        def answer(request: httpx.Request) -> httpx.Response:
+            sent_seeds.append(json.loads(request.content)["seed"])
+            return httpx.Response(200, json=build_chat_completion(next(answer_texts)))
+
+        await build_llm_client(answer).complete_structured(
+            FakeVerdictModel, MODEL_NAME, build_llm_messages(), seed=7
+        )
+
+        assert sent_seeds == [7, 8]
+
+    @pytest.mark.asyncio
     async def test_complete_structured_raises_llm_output_invalid_after_the_attempts(
         self,
     ) -> None:

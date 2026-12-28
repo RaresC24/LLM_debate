@@ -126,6 +126,8 @@ class DebateCommand(Command):
         print("\n=== Score ===")
         for side in ("PRO", "CON"):
             line = f"{side}: facts {result['facts'][side]:g}"
+            if state["insults"][side]:
+                line += f" ({state['insults'][side]} speeches with insults)"
             if result["final"]:
                 line += (
                     f", judge {result['judge'][side]:g}"
@@ -133,3 +135,5 @@ class DebateCommand(Command):
                 )
             print(line)
         print(f"Winner: {result['winner']}")
+        if result.get("summary"):  # debates saved before it existed have none
+            print(f"\nThe judge's summary: {result['summary']}")

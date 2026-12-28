@@ -16,7 +16,8 @@ from arena.app_context import AppContext
 from arena.config.logging import setup_logging
 from arena.config.settings import get_settings
 from arena.debate.models import CheckedClaimModel
-from arena.debate.scoring import compute_fact_score
+from arena.debate.scoring import COST_PER_INSULT, compute_fact_score
+from arena.exceptions.app_exception import AppException
 
 PROJECT = Path(__file__).resolve().parents[1]
 SAMPLES = PROJECT / "app" / "samples"  # on GitHub: the backup for presentation day
@@ -65,10 +66,11 @@ class Screen:
     """Made once; after every step, show() adds what is new and updates the rest."""
 
     def __init__(self):
-        self.numbers, self.bars = {}, {}
+        self.numbers, self.bars, self.insults = {}, {}, {}
         for column, side in zip(st.columns(2), ("PRO", "CON"), strict=True):
             self.numbers[side], self.bars[side] = column.empty(), column.empty()
-        self.winner = st.empty()
+            self.insults[side] = column.empty()
+        self.winner, self.judge_summary = st.empty(), st.empty()
         self.debate, self.now = st.container(), st.empty()
         self.speeches = []  # for every speech: its text, and the column for its claims
         self.claim_boxes = {}
@@ -106,6 +108,12 @@ class Screen:
                 [CheckedClaimModel(**claim) for claim in state["claims"]],
                 state["insults"][side],
             )
+            count = state["insults"][side]
+            if count:
+                self.insults[side].error(
+                    f"{count} {'speech' if count == 1 else 'speeches'} with insults: "
+                    f"-{count * COST_PER_INSULT} fact points"
+                )
             if result and result["final"]:
                 self.numbers[side].metric(
                     f"{FACES[side]} {side} final score", f"{result['final'][side]:g}"
@@ -126,6 +134,10 @@ class Screen:
             self.winner.success(
                 texts.get(result["winner"], f"{result['winner']} wins!")
             )
+            if result.get("summary"):  # debates saved before it existed have none
+                self.judge_summary.markdown(
+                    f"**The judge's summary:** {plain(result['summary'])}"
+                )
 
     def _show_turn(self, number: int, turn: dict, claims: list[dict]) -> None:
         """Show the speech, with its checked claims highlighted, beside the verdicts."""
@@ -169,7 +181,7 @@ def show_heading(motion: str, fake: bool, model: str) -> None:
     st.caption(f"Debaters: {model}")
     if fake:
         st.warning(
-            "The fact-checker, insult check and judge are fake for now. "
+            "The fact-checker, insult check and judge are fake in this debate. "
             "Their verdicts and scores mean nothing."
         )
 
@@ -179,8 +191,7 @@ def save_recording(states: list[dict], fake: bool) -> None:
     motion = states[-1]["motion"]
     name = re.sub(r"[^a-z0-9]+", "-", motion.lower()).strip("-")[:50]
     path = (
-        RECORDINGS
-        / f"{name}-{states[-1]['rounds']}-{'fake' if fake else 'unchecked'}.json"
+        RECORDINGS / f"{name}-{states[-1]['rounds']}-{'fake' if fake else 'real'}.json"
     )
     path.write_text(
         json.dumps(
@@ -197,6 +208,18 @@ def save_recording(states: list[dict], fake: bool) -> None:
     )
 
 
+async def warn_without_evidence(app_context: AppContext) -> None:
+    """Say it when the evidence search is off; the debate would hide it."""
+    try:
+        await app_context.build_health_service().check_health()
+    except AppException as app_exception:
+        st.warning(
+            f"The evidence search doesn't work: {app_exception.error_code.message} "
+            'The debate still runs, but most claims will be "Unverifiable". '
+            "Is Docker running, with Qdrant started?"
+        )
+
+
 async def run_debate(
     screen: Screen, motion: str, rounds: int, fake: bool, new: bool
 ) -> None:
@@ -204,6 +227,8 @@ async def run_debate(
     app_settings = get_settings()
     setup_logging(app_settings.logging.level, app_settings.environment)
     async with AppContext.open(app_settings) as app_context:
+        if not fake:
+            await warn_without_evidence(app_context)
         debate_host = app_context.build_debate_host(use_fakes=fake)
         async for state in debate_host.run(motion, rounds, new):
             screen.show(state)

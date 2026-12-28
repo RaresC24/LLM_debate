@@ -75,6 +75,7 @@ class DebateHost:
         insult_checker: InsultChecker,
         judge: DebateJudge,
         save_file: Path,
+        run_label: str = "",
     ) -> None:
         """
         :param players: The player of each side
@@ -83,6 +84,7 @@ class DebateHost:
         :param insult_checker: Looks for insults in every speech
         :param judge: Scores the arguments at the end
         :param save_file: SQLite file the debates are saved in
+        :param run_label: Keeps debates apart that only differ in this, e.g. the seed
         """
         self._players = players
         self._memory = memory
@@ -90,6 +92,7 @@ class DebateHost:
         self._insult_checker = insult_checker
         self._judge = judge
         self._save_file = save_file
+        self._run_label = run_label
 
     async def run(
         self, motion: str, rounds: int, new: bool = False
@@ -220,11 +223,17 @@ class DebateHost:
         return {"summary": summary}
 
     async def _decide(self, state: DebateState) -> dict[str, Any]:
-        """The judge scores the arguments, and plain code computes the winner."""
-        judge_scores = await self._judge.score(state["motion"], self._load_turns(state))
-        debate_score_model = score_debate(
-            judge_scores, self._load_claims(state), state["insults"]
-        )
+        """
+        The judge scores the arguments, plain code computes the winner, and only then
+        the judge reads the fact-checks and sums up the debate.
+        """
+        turns, claims = self._load_turns(state), self._load_claims(state)
+        judge_scores = await self._judge.score(state["motion"], turns)
+        debate_score_model = score_debate(judge_scores, claims, state["insults"])
+        if judge_scores is not None:
+            debate_score_model.summary = await self._judge.summarize(
+                state["motion"], turns, claims, debate_score_model
+            )
         return {"result": debate_score_model.model_dump()}
 
     @staticmethod
@@ -305,6 +314,7 @@ class DebateHost:
             list(CheckedClaimModel.model_fields),
             rounds,
             motion,
+            self._run_label,
         )
         return hashlib.sha256(repr(setup).encode()).hexdigest()[:16]
 

@@ -71,15 +71,23 @@ You can only answer once. Never invent a source."""
 class Player:
     """One debater. Both sides use the same model; only the instructions differ."""
 
-    def __init__(self, side: Side, llm_client: LlmClient, model_name: str) -> None:
+    def __init__(
+        self,
+        side: Side,
+        llm_client: LlmClient,
+        model_name: str,
+        seed: int | None = None,
+    ) -> None:
         """
         :param side: PRO argues for the motion, CON against it
         :param llm_client: Client of the model server
         :param model_name: Model that plays, as the model server names it
+        :param seed: Makes the model's answers repeatable; None leaves them random
         """
         self._side: Side = side
         self._llm_client = llm_client
         self._model_name = model_name
+        self._seed = seed
 
     async def speak(self, motion: str, kind: SpeechKind, context: str) -> TurnModel:
         """
@@ -114,6 +122,7 @@ class Player:
                 LlmMessageModel(role=LlmMessageRole.USER, content=speech_prompt),
             ],
             temperature=PLAYER_TEMPERATURE,
+            seed=self._seed,
             reasoning_effort="none",
         )
         return TurnModel(side=self._side, kind=kind, text=speech_reply_model.speech)
@@ -135,5 +144,6 @@ class Player:
             self._model_name,
             [LlmMessageModel(role=LlmMessageRole.USER, content=answer_prompt)],
             temperature=PLAYER_TEMPERATURE,
+            seed=self._seed,
             reasoning_effort="none",
         )

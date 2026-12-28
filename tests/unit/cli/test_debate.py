@@ -45,6 +45,7 @@ class TestDebateCommand:
         assert "[c1, PRO] Refuted-minor, open: PRO speech 1" in output
         assert "[c1, PRO] Refuted-minor, retracted: PRO speech 1" in output
         assert "Winner: tie" in output
+        assert "The judge's summary: 2 claims, winner tie" in output
 
     @pytest.mark.parametrize("text", ["0", "-1", "two", "1.5"])
     def test_wrong_rounds_are_refused(self, text: str) -> None:

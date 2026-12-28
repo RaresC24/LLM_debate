@@ -224,6 +224,11 @@ class DebateSettings(BaseModel):
         min_length=1,
         description="Model of both players and of the summary",
     )
+    judge_model_name: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Model of the judge; unset uses P6's JUDGE_MODEL or its default",
+    )
     save_file: Path = Field(
         default=Path("runs/debates.sqlite"),
         description="SQLite file of the saved debates, relative to the working folder",

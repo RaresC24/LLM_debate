@@ -1,3 +1,4 @@
+import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -15,7 +16,10 @@ from arena.debate.connections import (
     debate_id_of,
 )
 from arena.debate.models import CheckedClaimModel, TurnModel
-from arena.judge.rubric import Debate
+from arena.debate.scoring import score_debate
+from arena.exceptions.app_error_code import AppErrorCode
+from arena.exceptions.app_exception import AppException
+from arena.judge.rubric import CRITERIA, seeded_swap
 from arena.models.safety import GuardrailBackend, GuardrailVerdictModel
 from arena.verifier.models import Claim, ClaimKind, Verdict, VerdictLabel
 from arena.verifier.models import Turn as VerifierTurn
@@ -103,6 +107,31 @@ class TestVerifierFactChecker:
             SPEECH.text,
         )
         assert sent_turn.debate_id == debate_id_of(MOTION)
+        assert [claim.gave_up for claim in found] == [False, False]
+
+    @pytest.mark.asyncio
+    async def test_a_claim_without_a_real_verdict_is_marked(self) -> None:
+        verdict = make_verdict(VerdictLabel.UNVERIFIABLE)
+        verdict = verdict.model_copy(update={"confidence": 0.0})
+
+        found = await build_fact_checker(PretendVerifier([verdict])).check(
+            MOTION, SPEECH
+        )
+
+        assert found[0].gave_up
+
+    @pytest.mark.asyncio
+    async def test_runs_of_the_same_motion_get_their_own_debate_id(self) -> None:
+        verifier = PretendVerifier([])
+
+        @asynccontextmanager
+        async def open_verifier() -> AsyncIterator[PretendVerifier]:
+            yield verifier
+
+        for label in ("seed1 ", "seed2 "):
+            await VerifierFactChecker(open_verifier, label).check(MOTION, SPEECH)
+
+        assert len({turn.debate_id for turn in verifier.turns}) == 2
 
     @pytest.mark.asyncio
     async def test_each_speech_gets_its_own_turn_id(self) -> None:
@@ -192,34 +221,137 @@ class TestGuardrailInsultChecker:
         assert await insult_checker.has_insult("You fool.") is flagged
 
 
+TURNS = [
+    TurnModel(side="PRO", kind="opening", text="Yes."),
+    TurnModel(side="CON", kind="opening", text="No."),
+]
+
+
+def build_rubric_answer(motion: str, pro: int, con: int) -> str:
+    """The judge's answer, with the sides in the order it saw them."""
+    seed = int(debate_id_of(motion).removeprefix("debate-"), 16)
+    shown = (con, pro) if seeded_swap(seed) else (pro, con)
+    return json.dumps(
+        {
+            f"speaker_{letter}": {
+                name: {"score": score, "explanation": "ok", "check_passed": True}
+                for name in CRITERIA
+            }
+            for letter, score in zip("ab", shown, strict=True)
+        }
+    )
+
+
+class PretendJudgeClient:
+    """Gives fixed answers in order, and remembers the requests."""
+
+    def __init__(self, *answers: str | Exception) -> None:
+        self.answers = list(answers)
+        self.requests: list[tuple[str, str, list[dict[str, str]]]] = []
+
+    def __call__(
+        self, model: str, base_url: str, answer_format: Any, messages: list[Any]
+    ) -> str:
+        self.requests.append((model, base_url, messages))
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+def build_judge(client: PretendJudgeClient, write_summary: bool = True) -> RubricJudge:
+    return RubricJudge("judge-model", "http://localhost/v1", write_summary, client)
+
+
 class TestRubricJudge:
     @pytest.mark.asyncio
-    async def test_score_turns_the_ratings_into_scores_out_of_100(self) -> None:
-        calls: list[tuple[Debate, str, str, dict[str, Any]]] = []
+    @pytest.mark.parametrize("motion", [MOTION, "Ban cats.", "Ban dogs.", "Ban fish."])
+    async def test_score_turns_the_ratings_into_scores_out_of_100(
+        self, motion: str
+    ) -> None:
+        client = PretendJudgeClient(build_rubric_answer(motion, pro=5, con=2))
 
-        def pretend_judge(
-            debate: Debate, model: str, base_url: str, **options: Any
-        ) -> dict[str, Any]:
-            calls.append((debate, model, base_url, options))
-            return {"speaker_a_score": 5, "speaker_b_score": 2}
-
-        judge = RubricJudge("judge-model", "http://localhost:1234/v1", pretend_judge)
-        turns = [
-            TurnModel(side="PRO", kind="opening", text="Yes."),
-            TurnModel(side="CON", kind="opening", text="No."),
-        ]
-
-        scores = await judge.score(MOTION, turns)
+        scores = await build_judge(client).score(motion, TURNS)
 
         assert scores == {"PRO": 100, "CON": 25}
-        debate, model, base_url, options = calls[0]
-        assert [(turn.speaker, turn.text) for turn in debate.turns] == [
-            ("A", "Yes."),
-            ("B", "No."),
-        ]
-        assert debate.motion == MOTION
-        assert (model, base_url) == ("judge-model", "http://localhost:1234/v1")
-        assert isinstance(options["side_seed"], int)
+        model, base_url, messages = client.requests[0]
+        assert (model, base_url) == ("judge-model", "http://localhost/v1")
+        assert "PRO" not in messages[-1]["content"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "bad_answer",
+        ["not json", "{}", AppException(AppErrorCode.LLM_OUTPUT_INVALID)],
+    )
+    async def test_a_bad_answer_is_asked_for_again_with_the_problem(
+        self, bad_answer: str | Exception
+    ) -> None:
+        client = PretendJudgeClient(bad_answer, build_rubric_answer(MOTION, 4, 4))
+
+        scores = await build_judge(client).score(MOTION, TURNS)
+
+        assert scores == {"PRO": 75, "CON": 75}
+        first, second = (messages for _, _, messages in client.requests)
+        assert second[:-1] == first
+        assert "could not be used" in second[-1]["content"]
+
+    @pytest.mark.asyncio
+    async def test_three_bad_answers_stop_the_debate(self) -> None:
+        client = PretendJudgeClient(*["not json"] * 3)
+
+        with pytest.raises(AppException) as raised:
+            await build_judge(client).score(MOTION, TURNS)
+
+        assert raised.value.error_code is AppErrorCode.LLM_OUTPUT_INVALID
+
+    @pytest.mark.asyncio
+    async def test_a_stopped_model_server_is_not_asked_again(self) -> None:
+        client = PretendJudgeClient(
+            AppException(AppErrorCode.EXTERNAL_SERVICE_UNREACHABLE)
+        )
+
+        with pytest.raises(AppException) as raised:
+            await build_judge(client).score(MOTION, TURNS)
+
+        assert raised.value.error_code is AppErrorCode.EXTERNAL_SERVICE_UNREACHABLE
+        assert len(client.requests) == 1
+
+    @pytest.mark.asyncio
+    async def test_summary_reads_the_refuted_claims_and_names_the_sides(self) -> None:
+        client = PretendJudgeClient('{"summary": "Speaker A beat speaker_b."}')
+        supported = CheckedClaimModel(
+            text="a true fact",
+            label="Supported",
+            id="c1",
+            turn=0,
+            side="PRO",
+            status="final",
+        )
+        refuted = supported.model_copy(
+            update={"text": "a false fact", "label": "Refuted-major"}
+        )
+        claims = [supported, refuted]
+        score = score_debate({"PRO": 75, "CON": 25}, claims, {"PRO": 0, "CON": 0})
+
+        summary = await build_judge(client).summarize(MOTION, TURNS, claims, score)
+
+        assert summary == "PRO beat CON."
+        question = client.requests[0][2][-1]["content"]
+        assert "a false fact" in question
+        assert "a true fact" not in question
+        assert '"winner": "Speaker A"' in question
+
+    @pytest.mark.asyncio
+    async def test_a_missing_summary_does_not_stop_the_debate(self) -> None:
+        score = score_debate({"PRO": 75, "CON": 25}, [], {"PRO": 0, "CON": 0})
+        client = PretendJudgeClient(*["{}"] * 3)
+
+        assert await build_judge(client).summarize(MOTION, TURNS, [], score) == ""
+        assert len(client.requests) == 3
+
+        silent_client = PretendJudgeClient()
+        judge = build_judge(silent_client, write_summary=False)
+        assert await judge.summarize(MOTION, TURNS, [], score) == ""
 
 
 class TestBuildDebateHost:

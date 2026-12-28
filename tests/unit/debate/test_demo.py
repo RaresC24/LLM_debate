@@ -7,10 +7,13 @@ from streamlit.testing.v1 import AppTest
 
 from arena.debate.checkers import FakeFactChecker, FakeInsultChecker, FakeJudge
 from arena.debate.models import Side
+from arena.exceptions.app_error_code import AppErrorCode
+from arena.exceptions.app_exception import AppException
 from tests.unit.debate.pretend import PretendPlayer, build_host
 
 DEMO_PATH = Path(__file__).resolve().parents[3] / "app" / "demo.py"
 BUILD_DEBATE_HOST_PATH = "arena.app_context.AppContext.build_debate_host"
+CHECK_HEALTH_PATH = "arena.services.health.HealthService.check_health"
 
 
 def read_page_text(page: AppTest) -> str:
@@ -21,8 +24,9 @@ def read_page_text(page: AppTest) -> str:
     )
 
 
-def start_live_debate(page: AppTest) -> None:
+def start_live_debate(page: AppTest, fake: bool = True) -> None:
     page.sidebar.radio[0].set_value("Run a live debate").run()
+    page.sidebar.checkbox[0].set_value(fake)
     page.sidebar.button[0].click().run()
     assert not page.exception
 
@@ -54,7 +58,7 @@ class TestDemoPage:
     ) -> None:
         players: dict[Side, PretendPlayer] = {
             "PRO": PretendPlayer("PRO", "says a study costs $5 and"),
-            "CON": PretendPlayer("CON", "says a study costs $5 and"),
+            "CON": PretendPlayer("CON", "says you idiot, a study costs $5 and"),
         }
         build_debate_host_mock.return_value = build_host(
             players,
@@ -73,7 +77,20 @@ class TestDemoPage:
         assert "PRO says a study costs \\$5" in page_text
         assert "Refuted-major" in page_text
         assert "taken back" in page_text
-        assert "It's a tie!" in page_text
+        assert "3 speeches with insults: -30 fact points" in page_text
+        assert "PRO wins!" in page_text
+        assert "The judge's summary:" in page_text
+
+    def test_a_real_debate_warns_when_the_evidence_search_is_off(
+        self, page: AppTest, build_debate_host_mock: MagicMock
+    ) -> None:
+        build_debate_host_mock.side_effect = ConnectionError("no connection")
+        qdrant_is_off = AppException(AppErrorCode.VECTOR_STORE_UNAVAILABLE)
+
+        with patch(CHECK_HEALTH_PATH, side_effect=qdrant_is_off):
+            start_live_debate(page, fake=False)
+
+        assert "The evidence search doesn't work" in read_page_text(page)
 
     def test_a_problem_is_shown_on_the_page(
         self, page: AppTest, build_debate_host_mock: MagicMock

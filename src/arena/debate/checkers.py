@@ -2,7 +2,13 @@ import re
 from collections.abc import Sequence
 from typing import Protocol
 
-from arena.debate.models import CheckedClaimModel, FoundClaimModel, Side, TurnModel
+from arena.debate.models import (
+    CheckedClaimModel,
+    DebateScoreModel,
+    FoundClaimModel,
+    Side,
+    TurnModel,
+)
 
 _FAKE_CLAIM = re.compile(r"\b(?:study|studies|research|reports?|data)\b|\d", re.I)
 _FAKE_INSULT = re.compile(r"\b(?:idiots?|stupid|morons?|liars?)\b", re.I)
@@ -46,7 +52,8 @@ class InsultChecker(Protocol):
 class DebateJudge(Protocol):
     """
     Scores the arguments. The real one comes from P6. It never sees the refuted
-    claims, so facts aren't counted twice.
+    claims while it scores, so facts aren't counted twice. It reads them only to write
+    the summary, when the scores can't change anymore.
     """
 
     async def score(
@@ -56,6 +63,22 @@ class DebateJudge(Protocol):
         :param motion: The motion debated
         :param turns: Every speech, oldest first
         :return: A score from 0 to 100 for each side; None when there is no judge
+        """
+        ...
+
+    async def summarize(
+        self,
+        motion: str,
+        turns: Sequence[TurnModel],
+        claims: Sequence[CheckedClaimModel],
+        debate_score_model: DebateScoreModel,
+    ) -> str:
+        """
+        :param motion: The motion debated
+        :param turns: Every speech, oldest first
+        :param claims: Every checked claim
+        :param debate_score_model: The final scores and the winner
+        :return: A short summary of the debate; empty when there is none
         """
         ...
 
@@ -125,6 +148,16 @@ class NoJudge:
         """Give no scores."""
         return None
 
+    async def summarize(
+        self,
+        motion: str,
+        turns: Sequence[TurnModel],
+        claims: Sequence[CheckedClaimModel],
+        debate_score_model: DebateScoreModel,
+    ) -> str:
+        """Write nothing."""
+        return ""
+
 
 class FakeJudge:
     """Only for testing: both sides get 70, so only the facts decide."""
@@ -134,3 +167,13 @@ class FakeJudge:
     ) -> dict[Side, float] | None:
         """Give both sides the same score."""
         return {"PRO": 70, "CON": 70}
+
+    async def summarize(
+        self,
+        motion: str,
+        turns: Sequence[TurnModel],
+        claims: Sequence[CheckedClaimModel],
+        debate_score_model: DebateScoreModel,
+    ) -> str:
+        """Write one fixed sentence."""
+        return "FAKE: both sides argued well, so only the facts decided."

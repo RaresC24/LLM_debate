@@ -7,22 +7,25 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Self
 
 from arena.config.logging import get_logger
-from arena.config.settings import AppSettings, WebSettings
+from arena.config.settings import AppSettings, DebateSettings, WebSettings
 from arena.database.database import Database
 from arena.debate.checkers import (
+    FactChecker,
     FakeFactChecker,
     FakeInsultChecker,
     FakeJudge,
+    NoFactChecker,
 )
 from arena.debate.connections import (
     GuardrailInsultChecker,
     RubricJudge,
     VerifierFactChecker,
 )
+from arena.debate.e7 import E7Runner
 from arena.debate.helper.motion_dataset_reader import MotionDatasetReader
 from arena.debate.host import DebateHost, DebatePlayer
 from arena.debate.memory import MemoryStrategy, SummaryMemory, TrimmingMemory
-from arena.debate.models import MemoryKind, Side
+from arena.debate.models import E7SettingsModel, MemoryKind, Side
 from arena.debate.players import Player
 from arena.debate.services.motion import MotionService
 from arena.helper.http_client import HttpClient
@@ -473,16 +476,35 @@ class AppContext:
             self.rag_settings,
         )
 
-    def build_debate_memory(self, memory_kind: MemoryKind) -> MemoryStrategy:
+    def build_debate_memory(
+        self, memory_kind: MemoryKind, seed: int | None = None
+    ) -> MemoryStrategy:
         """
         Build what the players of a debate remember with.
 
         :param memory_kind: The summary, or only the last speeches
+        :param seed: Makes the summaries repeatable; None leaves them random
         :return: The memory
         """
         if memory_kind is MemoryKind.TRIMMING:
             return TrimmingMemory()
-        return SummaryMemory(self._llm_client, self._app_settings.debate.model_name)
+        return SummaryMemory(
+            self._llm_client, self._app_settings.debate.model_name, seed
+        )
+
+    @property
+    def debate_settings(self) -> DebateSettings:
+        """The debaters' model and where debates are saved."""
+        return self._app_settings.debate
+
+    @property
+    def judge_model_name(self) -> str:
+        """The judge's model: our setting, or the one P6's own judge command uses."""
+        return (
+            self._app_settings.debate.judge_model_name
+            or os.getenv(JUDGE_MODEL_ENV)
+            or DEFAULT_JUDGE_MODEL
+        )
 
     @asynccontextmanager
     async def open_verifier(self) -> AsyncIterator["Verifier"]:
@@ -509,30 +531,98 @@ class AppContext:
         :param memory_kind: What the players remember of the debate
         :return: A host that uses this context's model client
         """
-        debate_settings = self._app_settings.debate
-        model_name = debate_settings.model_name
-        players: dict[Side, DebatePlayer] = {
-            "PRO": Player("PRO", self._llm_client, model_name),
-            "CON": Player("CON", self._llm_client, model_name),
-        }
+        save_file = self.debate_settings.save_file
         memory = self.build_debate_memory(memory_kind)
         if use_fakes:
             return DebateHost(
-                players=players,
+                players=self._build_players(),
                 memory=memory,
                 fact_checker=FakeFactChecker(),
                 insult_checker=FakeInsultChecker(),
                 judge=FakeJudge(),
-                save_file=debate_settings.save_file,
+                save_file=save_file,
             )
         return DebateHost(
-            players=players,
+            players=self._build_players(),
             memory=memory,
             fact_checker=VerifierFactChecker(self.open_verifier),
             insult_checker=GuardrailInsultChecker(self.build_guardrail_service()),
-            # The same model and server P6's own judge command uses.
-            judge=RubricJudge(
-                os.getenv(JUDGE_MODEL_ENV) or DEFAULT_JUDGE_MODEL, default_base_url()
-            ),
-            save_file=debate_settings.save_file,
+            judge=RubricJudge(self.judge_model_name, default_base_url()),
+            save_file=save_file,
+        )
+
+    def _build_players(self, seed: int | None = None) -> dict[Side, DebatePlayer]:
+        """Build both debaters; they use the same model."""
+        model_name = self.debate_settings.model_name
+        return {
+            "PRO": Player("PRO", self._llm_client, model_name, seed),
+            "CON": Player("CON", self._llm_client, model_name, seed),
+        }
+
+    def build_e7_settings(self, rounds: int, use_fakes: bool) -> E7SettingsModel:
+        """
+        Collect what must stay the same during one run of E7.
+
+        :param rounds: How many speeches each side gives
+        :param use_fakes: Whether the verdicts and scores are made up
+        :return: The settings, saved beside the results
+        """
+        verifier_settings = self.verifier_settings
+        return E7SettingsModel(
+            rounds=rounds,
+            is_fake=use_fakes,
+            debater_model=self.debate_settings.model_name,
+            verifier_model=verifier_settings.model,
+            judge_model=self.judge_model_name,
+            insult_checker=self._app_settings.guardrail.backend.value,
+            verifier_think=verifier_settings.think,
+            verifier_tool_calls=verifier_settings.max_tool_calls,
+            verifier_samples=verifier_settings.samples,
+            retrieval_method=verifier_settings.retrieval_method.value,
+        )
+
+    def build_e7_runner(self, folder: Path, rounds: int, use_fakes: bool) -> E7Runner:
+        """
+        Build the runner of E7, our main experiment.
+
+        :param folder: Where the debates and results are saved
+        :param rounds: How many speeches each side gives
+        :param use_fakes: Use made-up verdicts and scores, only for testing
+        :return: The runner
+        """
+
+        def build_fact_checker(run_label: str) -> FactChecker:
+            if use_fakes:
+                return FakeFactChecker()
+            return VerifierFactChecker(self.open_verifier, run_label)
+
+        def build_host(seed: int, is_live: bool) -> DebateHost:
+            run_label = f"e7-{'live' if is_live else 'silent'}-seed{seed} "
+            return DebateHost(
+                players=self._build_players(seed),
+                memory=self.build_debate_memory(MemoryKind.SUMMARY, seed),
+                fact_checker=(
+                    build_fact_checker(run_label) if is_live else NoFactChecker()
+                ),
+                insult_checker=(
+                    FakeInsultChecker()
+                    if use_fakes
+                    else GuardrailInsultChecker(self.build_guardrail_service())
+                ),
+                judge=(
+                    FakeJudge()
+                    if use_fakes
+                    else RubricJudge(
+                        self.judge_model_name, default_base_url(), write_summary=False
+                    )
+                ),
+                save_file=folder / "debates.sqlite",
+                run_label=run_label,
+            )
+
+        return E7Runner(
+            build_host=build_host,
+            build_fact_checker=build_fact_checker,
+            folder=folder,
+            settings=self.build_e7_settings(rounds, use_fakes),
         )

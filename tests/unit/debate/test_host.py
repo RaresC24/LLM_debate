@@ -52,6 +52,7 @@ class TestDebateHost:
         state = await run_to_end(host, rounds=2)
 
         assert state["result"]["judge"] == {"PRO": 40, "CON": 40}
+        assert state["result"]["summary"] == "0 claims, winner tie"
 
     @pytest.mark.asyncio
     async def test_a_crashed_debate_continues_where_it_stopped(
@@ -93,6 +94,16 @@ class TestDebateHost:
         )
 
         assert len(players["PRO"].contexts) == 3
+
+    @pytest.mark.asyncio
+    async def test_different_run_labels_are_saved_separately(
+        self, players: dict[Side, PretendPlayer], save_file: Path
+    ) -> None:
+        await run_to_end(build_host(players, save_file, run_label="seed1"))
+        await run_to_end(build_host(players, save_file, run_label="seed2"))
+        await run_to_end(build_host(players, save_file, run_label="seed1"))
+
+        assert len(players["PRO"].contexts) == 2
 
     @pytest.mark.asyncio
     async def test_a_recording_has_every_step_even_after_a_crash(

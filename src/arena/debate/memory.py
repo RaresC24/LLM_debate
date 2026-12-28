@@ -42,13 +42,17 @@ class MemoryStrategy(Protocol):
 class SummaryMemory:
     """Remembers a short summary of everything, and the opponent's last speech."""
 
-    def __init__(self, llm_client: LlmClient, model_name: str) -> None:
+    def __init__(
+        self, llm_client: LlmClient, model_name: str, seed: int | None = None
+    ) -> None:
         """
         :param llm_client: Client of the model server
         :param model_name: Model that writes the summary
+        :param seed: Makes the summaries repeatable; None leaves them random
         """
         self._llm_client = llm_client
         self._model_name = model_name
+        self._seed = seed
 
     async def update_summary(self, motion: str, summary: str, turn: TurnModel) -> str:
         """
@@ -71,6 +75,7 @@ class SummaryMemory:
             self._model_name,
             [LlmMessageModel(role=LlmMessageRole.USER, content=notes_prompt)],
             temperature=MEMORY_TEMPERATURE,
+            seed=self._seed,
             reasoning_effort="none",
         )
         return notes_reply_model.notes

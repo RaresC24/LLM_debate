@@ -145,7 +145,8 @@ class LlmClient:
 
         The model server is asked for JSON matching the model's schema. An answer
         that still doesn't match is asked for again, up to LLM_MAX_OUTPUT_ATTEMPTS
-        times; with a fixed seed and temperature a server may repeat the same answer.
+        times. A fixed seed goes up by one each time, so the server doesn't repeat the
+        same bad answer, and the same run still gets the same answers.
 
         :param answer_model_type: Shape the answer must have
         :param model_name: Model to ask, as the model server names it
@@ -167,7 +168,11 @@ class LlmClient:
             response_format=self._build_response_format(answer_model_type),
         )
         for attempt in range(1, LLM_MAX_OUTPUT_ATTEMPTS + 1):
-            answer_text = await self._send_chat(chat_completion_request_model)
+            answer_text = await self._send_chat(
+                chat_completion_request_model.model_copy(
+                    update={"seed": None if seed is None else seed + attempt - 1}
+                )
+            )
             try:
                 return answer_model_type.model_validate_json(answer_text)
             except ValidationError as error:
